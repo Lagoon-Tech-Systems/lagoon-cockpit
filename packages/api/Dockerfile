@@ -1,5 +1,6 @@
 # ── Stage 1: Builder ────────────────────────────────────────
-FROM node:20-alpine AS builder
+# Node 22 LTS since 2026-11-28: Node 20 is end of life and its last image carries CVE-2026-111497 (KEV).
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN apk add --no-cache python3 make g++ sqlite-dev && \
@@ -7,7 +8,7 @@ RUN apk add --no-cache python3 make g++ sqlite-dev && \
 COPY src/ ./src/
 
 # ── Stage 2: Runtime ───────────────────────────────────────
-FROM node:20-alpine
+FROM node:22-alpine
 
 ARG COCKPIT_VERSION=0.0.0
 ARG COCKPIT_EDITION=ce
