@@ -93,6 +93,7 @@ const RESTRICTED = [
 ];
 
 const ROLES = ["admin", "operator", "viewer"];
+const SETUP_LIMIT_MS = 60000;
 const REFUSAL = "Insufficient permissions";
 
 /** The routes whose handler chain holds a role check, read from the routers themselves. */
@@ -144,7 +145,9 @@ beforeAll(async () => {
     if (created.status !== 201) throw new Error(`creating the ${role} answered ${created.status}`);
     tokens[role] = await login(role);
   }
-});
+  // Three password hashes and three logins: about three seconds on a quiet
+  // machine and more on a busy one, so the default limit of five is too short.
+}, SETUP_LIMIT_MS);
 
 afterAll(() => {
   const { stopCleanup } = require("../src/auth/jwt");
