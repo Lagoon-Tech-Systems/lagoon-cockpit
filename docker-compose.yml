@@ -3,10 +3,15 @@ version: "3.8"
 services:
   cockpit-api:
     build: ./packages/api
-    image: ghcr.io/lagoon-tech-systems/cockpit:latest
+    # scripts/deploy.sh sets COCKPIT_IMAGE to the image CI published for one commit.
+    image: ${COCKPIT_IMAGE:-ghcr.io/lagoon-tech-systems/cockpit:latest}
     container_name: lagoon_cockpit_api
     restart: unless-stopped
     env_file: ./packages/api/.env
+    # The group that owns /var/run/docker.sock on this host (`getent group docker`).
+    # The image assumes 988: set DOCKER_GID when the host uses another id.
+    group_add:
+      - "${DOCKER_GID:-988}"
     cap_drop:
       - ALL
     read_only: true
