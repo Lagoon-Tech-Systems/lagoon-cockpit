@@ -409,8 +409,12 @@ function bootstrap() {
     24 * 60 * 60 * 1000,
   );
 
-  const server = app.listen(PORT, () => {
-    console.log(`[COCKPIT] API on :${PORT} | ${SERVER_NAME} | auth=${AUTH_MODE} | edition=${edition.name} | SSE=15s`);
+  const { listenAddress, startServer } = require("./listen");
+  const { host: BIND_ADDRESS = "" } = listenAddress(process.env);
+  const server = startServer(app, process.env, () => {
+    console.log(
+      `[COCKPIT] API on ${BIND_ADDRESS}:${PORT} | ${SERVER_NAME} | auth=${AUTH_MODE} | edition=${edition.name} | SSE=15s`,
+    );
   });
 
   // Graceful shutdown — stop integrations, close SSE, checkpoint WAL
