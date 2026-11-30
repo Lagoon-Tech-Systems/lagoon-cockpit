@@ -206,6 +206,20 @@ volumes:
   cockpit_data:
 ```
 
+### Running a Given Commit
+
+`latest` and the version tags follow the releases. Every commit on `main` also has its own image, built and checked by CI, named after the commit:
+
+```bash
+docker pull ghcr.io/lagoon-tech-systems/cockpit:sha-<full commit id>
+```
+
+The image carries its commit in the label `org.opencontainers.image.revision`, so you can read what a host is running:
+
+```bash
+docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' <container>
+```
+
 ### Environment Variables
 
 ```bash
