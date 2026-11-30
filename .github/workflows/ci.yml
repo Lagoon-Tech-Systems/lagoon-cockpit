@@ -90,16 +90,32 @@ jobs:
           tmp=$(mktemp -d)
           cp packages/api/package.json packages/api/package-lock.json "$tmp"/
           cd "$tmp" && npm ci --omit=dev --ignore-scripts --dry-run
-      - run: docker build --no-cache -t cockpit-api-test packages/api
-      - name: Verify image runs
-        run: |
-          docker run -d --name cockpit-test \
-            -e JWT_SECRET=ci-test-secret-$(date +%s) \
-            -e API_KEY=ci-test-key \
-            -e AUTH_MODE=key \
-            cockpit-api-test
-          sleep 3
-          HEALTH=$(docker exec cockpit-test wget -qO- http://localhost:3000/ 2>&1 || true)
-          echo "$HEALTH"
-          echo "$HEALTH" | grep -q '"status":"ok"'
-          docker stop cockpit-test
+      - name: Build the image and check it answers
+        run: scripts/ci-build-image.sh cockpit-api-test "$GITHUB_SHA"
+
+  # On main only: publish the image of this commit, so a host can run exactly
+  # what was tested here without building anything. The image is built and
+  # checked in this job by the same script as above, then pushed. A pull
+  # request never reaches this job, and it is the only one that may write
+  # packages.
+  publish-image:
+    name: Publish API image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [lint-js, typecheck, secret-scan, dependency-audit, test-api, build-docker]
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/lagoon-tech-systems/cockpit:sha-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build the image and check it answers
+        run: scripts/ci-build-image.sh "$IMAGE" "$GITHUB_SHA"
+      - uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the image
+        run: docker push "$IMAGE"
