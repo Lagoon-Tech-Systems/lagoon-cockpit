@@ -1,114 +1,135 @@
 #!/usr/bin/env bash
-# Lagoon Cockpit — Zero-downtime deploy with automatic rollback
+# Lagoon Cockpit: deploy the image CI published for one commit of main.
+#
 # Usage:
-#   ./scripts/deploy.sh              # Build + deploy (blue-green)
-#   ./scripts/deploy.sh --rollback   # Rollback to previous image
+#   ./scripts/deploy.sh <full commit id>   Deploy that commit's image
+#   ./scripts/deploy.sh --rollback         Go back to the image that ran before
+#
+# The image is the one CI built, checked and published for the commit
+# (ghcr.io/lagoon-tech-systems/cockpit:sha-<commit>). Nothing is built here.
+# The script refuses a commit that is not on main, and an image whose
+# revision label is not the commit. When the new container does not become
+# healthy it starts the previous image again.
+#
+# Settings (environment):
+#   COCKPIT_COMPOSE_FILES  compose files, separated by ":". Default: the
+#                          docker-compose.yml at the root of the repository.
+#   COCKPIT_SERVICE        compose service. Default: cockpit-api
+#   COCKPIT_CONTAINER      container name. Default: lagoon_cockpit_api
+#   HEALTH_TRIES, HEALTH_WAIT  how long the container is given to become
+#                          healthy: 30 tries, 2 seconds apart.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-COMPOSE_FILE="$REPO_ROOT/docker-compose.yml"
-SERVICE="cockpit-api"
-CONTAINER="lagoon_cockpit_api"
 IMAGE="ghcr.io/lagoon-tech-systems/cockpit"
-HEALTH_URL="http://localhost:3000/health"
-HEALTH_TIMEOUT=60
 BACKUP_TAG="rollback"
+SERVICE="${COCKPIT_SERVICE:-cockpit-api}"
+CONTAINER="${COCKPIT_CONTAINER:-lagoon_cockpit_api}"
+COMPOSE_FILES="${COCKPIT_COMPOSE_FILES:-$REPO_ROOT/docker-compose.yml}"
+HEALTH_TRIES="${HEALTH_TRIES:-30}"
+HEALTH_WAIT="${HEALTH_WAIT:-2}"
 
-log() { echo "[deploy] $(date '+%H:%M:%S') $*"; }
-die() { echo "[deploy] ERROR: $*" >&2; exit 1; }
-
-# ── Pre-flight checks ─────────────────────────────────────
-command -v docker >/dev/null || die "docker not found"
-[ -f "$COMPOSE_FILE" ] || die "docker-compose.yml not found at $COMPOSE_FILE"
-
-wait_healthy() {
-  local url="$1" timeout="$2" start elapsed
-  start=$(date +%s)
-  log "Waiting up to ${timeout}s for health check..."
-  while true; do
-    elapsed=$(( $(date +%s) - start ))
-    if [ "$elapsed" -ge "$timeout" ]; then
-      return 1
-    fi
-    if wget -qO- "$url" 2>/dev/null | grep -q '"status":"ok"'; then
-      log "Health check passed (${elapsed}s)"
-      return 0
-    fi
-    sleep 2
-  done
+log() { echo "[deploy] $(date -u '+%H:%M:%S') $*"; }
+die() {
+  echo "[deploy] ERROR: $*" >&2
+  exit 1
 }
 
-# ── Rollback mode ─────────────────────────────────────────
-if [ "${1:-}" = "--rollback" ]; then
-  log "Rolling back to previous image ($IMAGE:$BACKUP_TAG)..."
+usage="usage: scripts/deploy.sh <full commit id> | --rollback"
+TARGET="${1:-}"
+[ -n "$TARGET" ] || die "$usage"
 
-  if ! docker image inspect "$IMAGE:$BACKUP_TAG" >/dev/null 2>&1; then
-    die "No rollback image found. Was a deploy ever run?"
-  fi
+compose_args=()
+IFS=':' read -r -a compose_list <<<"$COMPOSE_FILES"
+for file in "${compose_list[@]}"; do
+  [ -f "$file" ] || die "compose file not found: $file"
+  compose_args+=(-f "$file")
+done
 
-  # Tag the rollback image as :latest so compose picks it up
-  docker tag "$IMAGE:$BACKUP_TAG" "$IMAGE:latest"
+# Start the service on one image. Never builds.
+start_image() {
+  COCKPIT_IMAGE="$1" docker compose "${compose_args[@]}" up -d --no-build "$SERVICE"
+}
 
-  # Recreate the container with the old image
-  docker compose -f "$COMPOSE_FILE" up -d --no-build "$SERVICE"
+# The container's own health check decides, so no port has to be published.
+wait_healthy() {
+  local try=1 state
+  log "Waiting for the container to become healthy..."
+  while [ "$try" -le "$HEALTH_TRIES" ]; do
+    state="$(docker inspect --format '{{.State.Health.Status}}' "$CONTAINER" 2>/dev/null || true)"
+    if [ "$state" = "healthy" ]; then
+      log "Healthy (try $try)"
+      return 0
+    fi
+    try=$((try + 1))
+    sleep "$HEALTH_WAIT"
+  done
+  return 1
+}
 
-  if wait_healthy "$HEALTH_URL" "$HEALTH_TIMEOUT"; then
-    log "Rollback successful"
-    exit 0
-  else
-    die "Rollback failed — container unhealthy. Manual intervention required."
-  fi
-fi
-
-# ── Deploy mode ───────────────────────────────────────────
-log "Starting zero-downtime deploy..."
-
-# 1. Save current image as rollback tag (if container exists)
-if docker inspect "$CONTAINER" >/dev/null 2>&1; then
-  CURRENT_IMAGE=$(docker inspect --format='{{.Image}}' "$CONTAINER")
-  log "Saving current image as $IMAGE:$BACKUP_TAG"
-  docker tag "$CURRENT_IMAGE" "$IMAGE:$BACKUP_TAG" 2>/dev/null || true
-fi
-
-# 2. Pull latest code (if in a git repo)
-if [ -d "$REPO_ROOT/.git" ]; then
-  log "Pulling latest changes..."
-  git -C "$REPO_ROOT" pull --ff-only || log "Git pull skipped (not on tracking branch or conflicts)"
-fi
-
-# 3. Build the new image
-log "Building new image..."
-docker compose -f "$COMPOSE_FILE" build --no-cache "$SERVICE"
-
-# 4. Stop old container gracefully (SIGTERM → 10s grace)
-log "Stopping old container (graceful)..."
-docker compose -f "$COMPOSE_FILE" stop -t 10 "$SERVICE" 2>/dev/null || true
-
-# 5. Start new container
-log "Starting new container..."
-docker compose -f "$COMPOSE_FILE" up -d "$SERVICE"
-
-# 6. Wait for health check
-if wait_healthy "$HEALTH_URL" "$HEALTH_TIMEOUT"; then
-  log "Deploy successful"
-
-  # Clean up dangling images from the build
-  docker image prune -f --filter "label=org.opencontainers.image.title=Lagoon Cockpit API" 2>/dev/null || true
+# ── Rollback ──────────────────────────────────────────────
+if [ "$TARGET" = "--rollback" ]; then
+  command -v docker >/dev/null || die "docker not found"
+  docker image inspect "$IMAGE:$BACKUP_TAG" >/dev/null 2>&1 || die "No rollback image found. Was a deploy ever run?"
+  log "Rolling back to $IMAGE:$BACKUP_TAG..."
+  start_image "$IMAGE:$BACKUP_TAG"
+  wait_healthy || die "Rollback failed: the container is not healthy. Manual intervention required."
+  log "Rollback successful"
   exit 0
 fi
 
-# 7. Auto-rollback on failure
-log "New container unhealthy — auto-rolling back..."
-docker compose -f "$COMPOSE_FILE" stop -t 5 "$SERVICE" 2>/dev/null || true
+# ── Deploy ────────────────────────────────────────────────
+COMMIT="$TARGET"
+case "$COMMIT" in
+  *[!0-9a-f]* | "") die "'$COMMIT' is not a full commit id. $usage" ;;
+esac
+[ "${#COMMIT}" -eq 40 ] || die "'$COMMIT' is not a full commit id. $usage"
 
-if docker image inspect "$IMAGE:$BACKUP_TAG" >/dev/null 2>&1; then
-  docker tag "$IMAGE:$BACKUP_TAG" "$IMAGE:latest"
-  docker compose -f "$COMPOSE_FILE" up -d --no-build "$SERVICE"
+# 1. The commit must be on main, as the remote has it now.
+git -C "$REPO_ROOT" fetch --quiet origin main || die "could not fetch main from origin"
+git -C "$REPO_ROOT" cat-file -e "$COMMIT^{commit}" 2>/dev/null || die "commit $COMMIT is not on main"
+git -C "$REPO_ROOT" merge-base --is-ancestor "$COMMIT" FETCH_HEAD || die "commit $COMMIT is not on main"
 
-  if wait_healthy "$HEALTH_URL" "$HEALTH_TIMEOUT"; then
-    log "Auto-rollback successful. Investigate the failed build."
-    exit 1
-  fi
+command -v docker >/dev/null || die "docker not found"
+NEW_IMAGE="$IMAGE:sha-$COMMIT"
+
+# 2. Take the published image, and check it is that commit's.
+log "Pulling $NEW_IMAGE..."
+docker pull "$NEW_IMAGE" || die "could not pull $NEW_IMAGE. CI publishes an image for each commit of main once its checks pass."
+revision="$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$NEW_IMAGE")"
+[ "$revision" = "$COMMIT" ] || die "the image's revision label is '$revision', expected '$COMMIT'"
+
+# 3. Keep what runs now, so there is something to go back to.
+if previous="$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null)" && [ -n "$previous" ]; then
+  log "Keeping the current image as $IMAGE:$BACKUP_TAG"
+  docker tag "$previous" "$IMAGE:$BACKUP_TAG"
+  have_previous=yes
+else
+  have_previous=no
 fi
 
-die "Auto-rollback failed. Manual intervention required."
+record() {
+  echo "deploy record: commit=$COMMIT time=$(date -u '+%Y-%m-%dT%H:%M:%SZ') health=$1 rolled_back=$2"
+}
+
+# 4. Start the new image and wait for it.
+log "Starting $NEW_IMAGE..."
+start_image "$NEW_IMAGE"
+if wait_healthy; then
+  log "Deploy successful"
+  record ok no
+  exit 0
+fi
+
+# 5. Not healthy: go back.
+log "The new container is not healthy."
+if [ "$have_previous" = yes ]; then
+  log "Going back to $IMAGE:$BACKUP_TAG..."
+  start_image "$IMAGE:$BACKUP_TAG"
+  if wait_healthy; then
+    record failed yes
+    die "the deploy failed and the previous image runs again. Investigate commit $COMMIT."
+  fi
+fi
+record failed no
+die "the deploy failed and nothing healthy runs. Manual intervention required."

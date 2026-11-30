@@ -237,17 +237,21 @@ CORS_ORIGINS=              # Comma-separated allowed origins
 
 See [.env.example](packages/api/.env.example) for all options.
 
-### Zero-Downtime Deploy & Rollback
+### Deploy a Commit & Roll Back
 
 ```bash
-# Deploy with automatic rollback on failure
-./scripts/deploy.sh
+# Deploy the image CI published for one commit of main
+./scripts/deploy.sh <full commit id>
 
-# Manual rollback to previous version
+# Go back to the image that ran before
 ./scripts/deploy.sh --rollback
 ```
 
-The deploy script saves the current image before upgrading, waits for the deep health check (`/health` checks API + DB + Docker), and auto-rolls back if the new container fails.
+The deploy script never builds. It refuses a commit that is not on `main`, pulls that commit's image, and refuses it if its revision label is another commit. It keeps the image that ran before, starts the new one, and waits for the container's health check (`/health` checks API + DB + Docker). If the new container does not become healthy, it starts the previous image again. The container is recreated, so expect a few seconds without the API.
+
+Each run ends with one line to keep as the deploy record: the commit, the time, the health result and whether it went back.
+
+If the Docker group on your host is not `988` (`getent group docker`), set `DOCKER_GID` to its id so the agent can read the Docker socket. To use other compose files, list them in `COCKPIT_COMPOSE_FILES`, separated by `:`.
 
 ---
 
