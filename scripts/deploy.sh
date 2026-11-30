@@ -7,9 +7,10 @@
 #
 # The image is the one CI built, checked and published for the commit
 # (ghcr.io/lagoon-tech-systems/cockpit:sha-<commit>). Nothing is built here.
-# The script refuses a commit that is not on main, and an image whose
-# revision label is not the commit. When the new container does not become
-# healthy it starts the previous image again.
+# The script refuses a commit that is not on main, compose files that would
+# start another image than the one asked for, and an image whose revision
+# label is not the commit. When the new container does not become healthy it
+# starts the previous image again.
 #
 # Settings (environment):
 #   COCKPIT_COMPOSE_FILES  compose files, separated by ":". Default: the
@@ -46,6 +47,18 @@ for file in "${compose_list[@]}"; do
   compose_args+=(-f "$file")
 done
 
+# The compose files must start the image they are given. A service that only
+# builds, or that names an image of its own, would start something else under
+# this commit's name. Compose is asked which image it would start; nothing is
+# started here.
+require_image() {
+  local resolved
+  resolved="$(COCKPIT_IMAGE="$1" docker compose "${compose_args[@]}" config --images "$SERVICE")" ||
+    die "could not read the compose files for the service '$SERVICE'"
+  [ "$resolved" = "$1" ] ||
+    die "the compose files would start '$resolved', not '$1'. The service '$SERVICE' must take its image from COCKPIT_IMAGE, as the docker-compose.yml at the root of the repository does."
+}
+
 # Start the service on one image. Never builds.
 start_image() {
   COCKPIT_IMAGE="$1" docker compose "${compose_args[@]}" up -d --no-build "$SERVICE"
@@ -71,6 +84,7 @@ wait_healthy() {
 if [ "$TARGET" = "--rollback" ]; then
   command -v docker >/dev/null || die "docker not found"
   docker image inspect "$IMAGE:$BACKUP_TAG" >/dev/null 2>&1 || die "No rollback image found. Was a deploy ever run?"
+  require_image "$IMAGE:$BACKUP_TAG"
   log "Rolling back to $IMAGE:$BACKUP_TAG..."
   start_image "$IMAGE:$BACKUP_TAG"
   wait_healthy || die "Rollback failed: the container is not healthy. Manual intervention required."
@@ -92,6 +106,7 @@ git -C "$REPO_ROOT" merge-base --is-ancestor "$COMMIT" FETCH_HEAD || die "commit
 
 command -v docker >/dev/null || die "docker not found"
 NEW_IMAGE="$IMAGE:sha-$COMMIT"
+require_image "$NEW_IMAGE"
 
 # 2. Take the published image, and check it is that commit's.
 log "Pulling $NEW_IMAGE..."
