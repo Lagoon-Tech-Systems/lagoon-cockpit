@@ -32,7 +32,14 @@ case "$1" in
       *) echo "sha256:the-image-that-ran-before" ;;
     esac ;;
   compose)
-    case "$args" in *" up "*) echo "\${COCKPIT_IMAGE:-}" > "$DOCKER_STUB_STATE" ;; esac ;;
+    case "$args" in
+      *" config --images "*)
+        case "$DOCKER_STUB_COMPOSE_IMAGE" in
+          follows) echo "\${COCKPIT_IMAGE:-}" ;;
+          *) echo "$DOCKER_STUB_COMPOSE_IMAGE" ;;
+        esac ;;
+      *" up "*) echo "\${COCKPIT_IMAGE:-}" > "$DOCKER_STUB_STATE" ;;
+    esac ;;
 esac
 exit 0
 `;
@@ -93,7 +100,7 @@ describe("scripts/deploy.sh", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  function run(args, { label, pull = "ok", unhealthy = "no-image-is-unhealthy" } = {}) {
+  function run(args, { label, pull = "ok", unhealthy = "no-image-is-unhealthy", composeImage = "follows" } = {}) {
     fs.writeFileSync(log, "");
     fs.rmSync(path.join(dir, "state"), { force: true });
     const result = spawnSync("bash", [path.join(work, "scripts", "deploy.sh"), ...args], {
@@ -106,6 +113,7 @@ describe("scripts/deploy.sh", () => {
         DOCKER_STUB_LABEL: label === undefined ? args[0] : label,
         DOCKER_STUB_PULL: pull,
         DOCKER_STUB_UNHEALTHY: unhealthy,
+        DOCKER_STUB_COMPOSE_IMAGE: composeImage,
         HEALTH_TRIES: "2",
         HEALTH_WAIT: "0",
       }),
@@ -167,6 +175,22 @@ describe("scripts/deploy.sh", () => {
   test("stops when the image cannot be pulled, before touching what runs", () => {
     const { status, calls } = run([onMain], { pull: "fails" });
     expect(status).not.toBe(0);
+    expect(starts(calls)).toHaveLength(0);
+  });
+
+  test("refuses compose files that would start another image, before touching what runs", () => {
+    const { status, output, calls } = run([onMain], { composeImage: "work-cockpit-api" });
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/would start 'work-cockpit-api'/);
+    expect(output).not.toMatch(/deploy record: .*health=ok/);
+    expect(starts(calls)).toHaveLength(0);
+    expect(calls.some((call) => / tag /.test(call))).toBe(false);
+  });
+
+  test("--rollback refuses such compose files too", () => {
+    const { status, output, calls } = run(["--rollback"], { composeImage: "work-cockpit-api" });
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/would start 'work-cockpit-api'/);
     expect(starts(calls)).toHaveLength(0);
   });
 

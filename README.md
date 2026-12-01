@@ -251,7 +251,7 @@ The deploy script never builds. It refuses a commit that is not on `main`, pulls
 
 Each run ends with one line to keep as the deploy record: the commit, the time, the health result and whether it went back.
 
-If the Docker group on your host is not `988` (`getent group docker`), set `DOCKER_GID` to its id so the agent can read the Docker socket. To use other compose files, list them in `COCKPIT_COMPOSE_FILES`, separated by `:`.
+If the Docker group on your host is not `988` (`getent group docker`), set `DOCKER_GID` to its id so the agent can read the Docker socket. To use other compose files, list them in `COCKPIT_COMPOSE_FILES`, separated by `:`. The service in them must take its image from `COCKPIT_IMAGE` (`image: ${COCKPIT_IMAGE:-...}`), as the `docker-compose.yml` at the root does: the script asks Compose which image it would start, and stops before touching anything if it is not the one asked for.
 
 ---
 
