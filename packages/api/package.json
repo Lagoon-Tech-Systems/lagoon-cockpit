@@ -17,8 +17,7 @@
     "expo-server-sdk": "^5.0.0",
     "express": "^5.2.1",
     "helmet": "^8.1.0",
-    "jsonwebtoken": "^9.0.2",
-    "uuid": "^13.0.1"
+    "jsonwebtoken": "^9.0.2"
   },
   "engines": {
     "node": ">=20"
