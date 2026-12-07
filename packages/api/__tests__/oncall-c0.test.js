@@ -203,7 +203,7 @@ describe('C0 Task A3: cold-start storm guard prevents boot-time alert storm (G-T
 });
 
 describe('I1: sampler per-stage error isolation (final review fix wave)', () => {
-  let db, dir, indexMod, alerts, listContainersMock;
+  let db, dir, indexMod, alerts, listContainersMock, getSystemMetricsMock;
 
   beforeEach(() => {
     ({ db, dir } = freshDb());
@@ -221,9 +221,13 @@ describe('I1: sampler per-stage error isolation (final review fix wave)', () => 
       inspectContainer: jest.fn(async () => ({ State: { RestartCount: 0 } })),
     }));
     // Force a breaching metric (the disk-full-adjacent case: something must fire).
-    jest.doMock('../src/system/metrics', () => ({
-      getSystemMetrics: () => ({ cpuPercent: 99, memory: { percent: 10 }, disk: { percent: 10 }, load: { load1: 0.1 } }),
+    getSystemMetricsMock = jest.fn(() => ({
+      cpuPercent: 99,
+      memory: { percent: 10 },
+      disk: { percent: 10 },
+      load: { load1: 0.1 },
     }));
+    jest.doMock('../src/system/metrics', () => ({ getSystemMetrics: getSystemMetricsMock }));
     alerts = require('../src/system/alerts');
     alerts.init(db, async () => {});
     alerts.createRule('cpu-high', 'cpu_percent', '>', 90, 0);
@@ -256,10 +260,14 @@ describe('I1: sampler per-stage error isolation (final review fix wave)', () => 
 
     const nowSpy = jest.spyOn(Date, 'now');
     nowSpy.mockReturnValue(1_000_000);
-    jest.spyOn(alerts, 'evaluateRules').mockImplementationOnce(() => {
-      throw new Error('boom');
-    });
+    // The host could not read memory or disk on this tick: the sample lacks
+    // them, and alert evaluation throws on it. The fault enters through the
+    // metrics boundary, not by replacing a function of the alerts module.
+    getSystemMetricsMock.mockReturnValueOnce({ cpuPercent: 99, load: { load1: 0.1 } });
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     await expect(indexMod.sampleTick()).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledWith('[ALERTS] evaluate error:', expect.any(String));
+    errorSpy.mockRestore();
     // The throwing pass evaluated nothing — no alert from this tick.
     expect(db.prepare('SELECT COUNT(*) AS n FROM alert_events').get().n).toBe(before);
 
@@ -272,7 +280,7 @@ describe('I1: sampler per-stage error isolation (final review fix wave)', () => 
     expect(listContainersMock).not.toHaveBeenCalled();
     nowSpy.mockRestore();
 
-    // A later tick (evaluateRules no longer mocked to throw) must still work.
+    // A later tick, with a complete sample again, must still evaluate alerts.
     indexMod._resetSamplerState();
     indexMod._setRecorder(() => {});
     await indexMod.sampleTick();
