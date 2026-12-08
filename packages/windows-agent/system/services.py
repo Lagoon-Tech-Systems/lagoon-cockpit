@@ -11,7 +11,7 @@ SERVICE_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_. -]{0,127}$")
 try:
     import win32serviceutil
     import win32service
-    import pywintypes
+    import pywintypes  # noqa: F401 -- unused; kept so this availability check is unchanged
 
     def list_services():
         services = []

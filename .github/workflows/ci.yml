@@ -88,8 +88,8 @@ jobs:
           node-version: 22
       - run: cd packages/cli && npm test
 
-  # The Windows agent's tests need no Windows: they cover its tokens and its
-  # settings, not the service. Python 3.12, as the agent's install script.
+  # The Windows agent's lint and tests need no Windows: the tests cover its
+  # tokens and its settings, not the service. Python 3.12, as its install script.
   test-windows-agent:
     name: Test Windows agent
     runs-on: ubuntu-latest
@@ -99,6 +99,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r packages/windows-agent/requirements-dev.txt
+      - name: Lint
+        run: python -m ruff check packages/windows-agent
       - run: cd packages/windows-agent && python -m pytest -q
 
   build-docker:
