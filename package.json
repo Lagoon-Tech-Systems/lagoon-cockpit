@@ -11,6 +11,7 @@
   "scripts": {
     "lint": "eslint packages/api/src packages/cli/src",
     "lint:fix": "eslint --fix packages/api/src packages/cli/src",
+    "lint:app": "eslint packages/app/app packages/app/src --max-warnings 185",
     "format:check": "prettier --check \"packages/api/src/**/*.js\" \"packages/cli/src/**/*.js\"",
     "format": "prettier --write \"packages/api/src/**/*.js\" \"packages/cli/src/**/*.js\"",
     "test": "npm test --workspaces --if-present",
@@ -20,7 +21,9 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.1.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "expo": "~55.0.4",
     "prettier": "^3.8.1",
-    "expo": "~55.0.4"
+    "typescript-eslint": "^8.74.0"
   }
 }

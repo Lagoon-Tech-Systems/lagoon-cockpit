@@ -305,7 +305,7 @@ export default function ServersScreen() {
   const [healthMap, setHealthMap] = useState<Record<string, ServerHealthData>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [initialLoad, setInitialLoad] = useState(true);
-  const [connecting, setConnecting] = useState<string | null>(null);
+  const [_connecting, setConnecting] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Fetch health for a single profile, updating state as it arrives
@@ -315,7 +315,7 @@ export default function ServersScreen() {
     let cpuPercent: number | undefined;
     let memoryPercent: number | undefined;
     let containerCount: number | undefined;
-    let serviceCount: number | undefined;
+    const serviceCount: number | undefined = undefined;
     let uptimeSeconds: number | undefined;
 
     // Get stored credential for auth header

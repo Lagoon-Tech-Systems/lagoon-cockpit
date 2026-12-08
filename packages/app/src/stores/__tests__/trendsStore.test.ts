@@ -4,7 +4,7 @@ const mockApiFetch = jest.fn();
 jest.mock('../../lib/api', () => ({ apiFetch: (...a: unknown[]) => mockApiFetch(...a) }));
 
 // imported after the mock is registered
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { useTrendsStore } = require('../trendsStore');
 
 const sample: TrendsResponse = {

@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator
 import { useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../../src/lib/api';
-import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
+import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { TactileCard } from '../../src/components/ui/TactileCard';
 
@@ -19,7 +19,7 @@ interface Integration {
 }
 
 export default function IntegrationsScreen() {
-  const router = useRouter();
+  const _router = useRouter();
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,7 +40,7 @@ export default function IntegrationsScreen() {
     fetchIntegrations();
   }, [fetchIntegrations]);
 
-  const handleTest = async (id: string, name: string) => {
+  const handleTest = async (id: string, _name: string) => {
     try {
       const result = await apiFetch<{ ok: boolean; message: string; latencyMs?: number }>(
         `/api/integrations/${id}/test`,

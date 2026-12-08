@@ -10,21 +10,7 @@ import { useEdition } from '../src/edition/useEdition';
 import { EDITION_LABELS } from '../src/edition/features';
 import { RADIUS, SPACING, FONT } from '../src/theme/tokens';
 import { useTheme } from '../src/theme/ThemeProvider';
-import type { ThemeMode } from '../src/theme/themeStore';
 import { GlassCard } from '../src/components/ui/GlassCard';
-
-/* ── Theme mode option ───────────────────────── */
-interface ThemeModeOption {
-  value: ThemeMode;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-}
-
-const THEME_OPTIONS: ThemeModeOption[] = [
-  { value: 'light', label: 'Light', icon: 'sunny' },
-  { value: 'dark', label: 'Dark', icon: 'moon' },
-  { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
-];
 
 /* ── Settings row component ──────────────────── */
 function SettingsRow({
@@ -124,7 +110,7 @@ const sectionStyles = StyleSheet.create({
 /* ── Main Settings Screen ────────────────────── */
 export default function SettingsScreen() {
   const router = useRouter();
-  const { colors, mode, setMode, isDark } = useTheme();
+  const { colors } = useTheme();
   const { profiles, activeProfileId, removeProfile, disconnect } = useServerStore();
   const { edition, org, graceMode, isLoaded: editionLoaded } = useEdition();
   const isRegistered = useNotificationStore((s) => s.isRegistered);

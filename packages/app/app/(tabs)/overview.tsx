@@ -194,7 +194,7 @@ export default function OverviewScreen() {
   const router = useRouter();
   const layout = useLayout();
   const { serverName, disconnect } = useServerStore();
-  const { overview, setOverview, containers, setContainers, stacks, setStacks, alerts } = useDashboardStore();
+  const { overview, setOverview, containers, setContainers, setStacks, alerts } = useDashboardStore();
   const platform = useDashboardStore((s) => s.platform);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);

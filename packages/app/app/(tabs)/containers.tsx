@@ -1,5 +1,5 @@
 import { View, TextInput, FlatList, RefreshControl, StyleSheet, Alert, ScrollView, ActivityIndicator } from 'react-native';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { useDashboardStore, type ContainerSummary, type WindowsService } from '../../src/stores/dashboardStore';
 import { apiFetch } from '../../src/lib/api';
@@ -7,7 +7,7 @@ import ContainerCard from '../../src/components/ContainerCard';
 import Skeleton from '../../src/components/Skeleton';
 import { Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
+import { COLORS, RADIUS, SPACING, SHADOW } from '../../src/theme/tokens';
 import { useLayout } from '../../src/hooks/useLayout';
 import ScreenErrorBoundary from '../../src/components/ScreenErrorBoundary';
 import * as Haptics from 'expo-haptics';
@@ -49,7 +49,7 @@ function getServiceStatusColor(status: string): string {
    ────────────────────────────────────────────── */
 
 function WindowsServicesView() {
-  const platform = useDashboardStore((s) => s.platform);
+  const _platform = useDashboardStore((s) => s.platform);
   const services = useDashboardStore((s) => s.services);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
@@ -384,7 +384,8 @@ function LinuxContainersView() {
 
   const toggleSelect = (id: string) => {
     const next = new Set(selectedIds);
-    next.has(id) ? next.delete(id) : next.add(id);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setSelectedIds(next);
   };
 

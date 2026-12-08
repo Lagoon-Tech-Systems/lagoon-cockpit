@@ -11,7 +11,7 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useServerStore } from '../../src/stores/serverStore';
 import ScreenErrorBoundary from '../../src/components/ScreenErrorBoundary';
-import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
+import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 
 /* ---------- Constants ---------- */
 

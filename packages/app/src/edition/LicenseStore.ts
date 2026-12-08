@@ -89,6 +89,7 @@ export const useLicenseStore = create<EditionState>((set, get) => ({
     }
 
     // Fallback: check edition rank
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- kept lazy, as it was
     const { FEATURE_EDITIONS } = require("./features");
     const required = FEATURE_EDITIONS[feature];
     if (!required) return false;

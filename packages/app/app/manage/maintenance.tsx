@@ -50,7 +50,6 @@ export default function MaintenanceScreen() {
       return;
     }
 
-    const action = newValue ? 'enable' : 'disable';
     Alert.alert(
       `${newValue ? 'Enable' : 'Disable'} Maintenance Mode`,
       newValue
