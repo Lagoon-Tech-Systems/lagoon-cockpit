@@ -9,7 +9,6 @@ Remove:    python service_wrapper.py remove
 
 import os
 import sys
-import time
 
 try:
     import win32serviceutil
@@ -20,7 +19,9 @@ try:
     class CockpitAgentService(win32serviceutil.ServiceFramework):
         _svc_name_ = "LagoonCockpitAgent"
         _svc_display_name_ = "Lagoon Cockpit Agent"
-        _svc_description_ = "Lagoon Cockpit Windows monitoring agent — REST API for system metrics, services, and processes"
+        _svc_description_ = (
+            "Lagoon Cockpit Windows monitoring agent — REST API for system metrics, services, and processes"
+        )
 
         def __init__(self, args):
             win32serviceutil.ServiceFramework.__init__(self, args)

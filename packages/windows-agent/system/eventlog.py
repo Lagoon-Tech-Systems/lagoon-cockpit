@@ -48,4 +48,5 @@ try:
 except ImportError:
     def read_event_log(source="System", level=None, limit=50):
         return [{"source": "mock", "level": "info", "eventId": 0,
-                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "message": "Event log not available on this platform"}]
+                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                 "message": "Event log not available on this platform"}]
