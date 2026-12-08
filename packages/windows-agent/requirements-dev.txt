@@ -1,0 +1,4 @@
+# What the tests need, on top of what the agent runs with.
+# Install with: python -m pip install -r requirements-dev.txt
+-r requirements.txt
+pytest==9.2.0
