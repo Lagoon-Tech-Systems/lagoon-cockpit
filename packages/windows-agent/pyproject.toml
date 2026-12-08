@@ -2,9 +2,14 @@
 line-length = 120
 target-version = ["py311"]
 
-[tool.flake8]
-max-line-length = 120
-exclude = ["__pycache__", "venv", ".venv"]
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["venv"]
+
+[tool.ruff.lint]
+# pycodestyle errors and warnings, pyflakes, bugbear.
+select = ["E", "W", "F", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

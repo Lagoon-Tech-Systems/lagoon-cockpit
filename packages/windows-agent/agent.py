@@ -12,15 +12,6 @@ import traceback
 from flask import Flask, request, jsonify, Response, g
 from config import SERVER_NAME, PORT
 
-log = logging.getLogger("cockpit.agent")
-
-
-def safe_error(exc, default_msg="Operation failed"):
-    """Log full exception server-side, return generic message for client."""
-    log.error("[AGENT] %s: %s\n%s", default_msg, exc, traceback.format_exc())
-    return default_msg
-
-
 from auth.keys import authenticate_with_key
 from auth.jwt_auth import (
     validate_refresh_token, sign_access_token,
@@ -37,7 +28,15 @@ from system.services import (
 )
 from system.processes import list_processes, kill_process
 from system.eventlog import read_event_log
-from stream.sse import add_client, remove_client, broadcast, get_client_count, sse_stream
+from stream.sse import add_client, broadcast, get_client_count, sse_stream
+
+log = logging.getLogger("cockpit.agent")
+
+
+def safe_error(exc, default_msg="Operation failed"):
+    """Log full exception server-side, return generic message for client."""
+    log.error("[AGENT] %s: %s\n%s", default_msg, exc, traceback.format_exc())
+    return default_msg
 
 app = Flask(__name__)
 app.config["JSON_SORT_KEYS"] = False
@@ -473,7 +472,7 @@ def token_cleanup_loop():
 # ── Startup ────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    print(f"[COCKPIT] Lagoon Cockpit Windows Agent starting...")
+    print("[COCKPIT] Lagoon Cockpit Windows Agent starting...")
     print(f"[COCKPIT] Server name: {SERVER_NAME}")
     print(f"[COCKPIT] Port: {PORT}")
 
@@ -487,5 +486,5 @@ if __name__ == "__main__":
         print(f"[COCKPIT] Running with Waitress on 0.0.0.0:{PORT}")
         serve(app, host="0.0.0.0", port=PORT, threads=4)
     except ImportError:
-        print(f"[COCKPIT] Waitress not found, falling back to Flask dev server")
+        print("[COCKPIT] Waitress not found, falling back to Flask dev server")
         app.run(host="0.0.0.0", port=PORT, debug=False)

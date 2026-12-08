@@ -1,4 +1,6 @@
-import importlib, pathlib, re
+import importlib
+import pathlib
+import re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def test_no_mt5_reference_in_agent_sources():
