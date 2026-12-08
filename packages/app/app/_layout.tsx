@@ -11,7 +11,7 @@ import LockScreen from '../src/components/LockScreen';
 import ErrorBoundary from '../src/components/ErrorBoundary';
 import { EditionProvider } from '../src/edition/EditionProvider';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
-import { COLORS } from '../src/theme/tokens';
+import '../src/theme/tokens';
 import ConnectionBanner from '../src/components/ConnectionBanner';
 
 SplashScreen.preventAutoHideAsync();

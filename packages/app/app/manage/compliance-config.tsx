@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -58,7 +58,7 @@ function FadeSlideIn({ delay, children }: { delay: number; children: React.React
 /* ---------- Screen ---------- */
 
 function ComplianceConfigContent() {
-  const router = useRouter();
+  const _router = useRouter();
 
   const [config, setConfig] = useState<ComplianceConfig | null>(null);
   const [loading, setLoading] = useState(true);

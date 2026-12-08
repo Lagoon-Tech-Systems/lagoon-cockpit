@@ -1,5 +1,5 @@
 import { View, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, Alert, TextInput } from 'react-native';
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useDashboardStore, type StackSummary, type WindowsProcess } from '../../src/stores/dashboardStore';
@@ -8,7 +8,7 @@ import StackCard from '../../src/components/StackCard';
 import Skeleton from '../../src/components/Skeleton';
 import { useLayout } from '../../src/hooks/useLayout';
 import ScreenErrorBoundary from '../../src/components/ScreenErrorBoundary';
-import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
+import { COLORS, RADIUS, SPACING, SHADOW } from '../../src/theme/tokens';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
 import { FadeIn } from '../../src/components/ui/FadeIn';
 

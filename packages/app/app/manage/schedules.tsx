@@ -108,7 +108,7 @@ export default function SchedulesScreen() {
   const [action, setAction] = useState<typeof ACTIONS[number]>(ACTIONS[0]);
   const [actionIdx, setActionIdx] = useState(0);
   const [cronPresetIdx, setCronPresetIdx] = useState(0);
-  const [cronExpression, setCronExpression] = useState(CRON_PRESETS[0].value);
+  const [_cronExpression, setCronExpression] = useState(CRON_PRESETS[0].value);
   const [customCron, setCustomCron] = useState('');
   const [saving, setSaving] = useState(false);
 

@@ -68,7 +68,7 @@ export default function TriageChart({
 
   // Normalization MUST include the threshold so the dashed line never falls
   // off-chart, even when the alert value is the only point breaching it.
-  let min = Math.min(...values, threshold);
+  const min = Math.min(...values, threshold);
   let max = Math.max(...values, threshold);
   if (max <= min) max = min + 1; // guard divide-by-zero on a perfectly flat series
 

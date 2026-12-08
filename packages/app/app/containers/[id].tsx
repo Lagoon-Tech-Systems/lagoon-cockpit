@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { apiFetch } from '../../src/lib/api';
 import { useServerStore } from '../../src/stores/serverStore';
-import LogViewer from '../../src/components/LogViewer';
 import ActionSheet from '../../src/components/ActionSheet';
 import { COLORS } from '../../src/theme/tokens';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
@@ -23,9 +22,6 @@ type Tab = 'stats' | 'logs' | 'exec' | 'env' | 'processes';
 function RingGauge({ value, color, size = 80 }: { value: number; color: string; size?: number }) {
   const clampedValue = Math.min(Math.max(value, 0), 100);
   const strokeWidth = 6;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const progress = (clampedValue / 100) * circumference;
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>

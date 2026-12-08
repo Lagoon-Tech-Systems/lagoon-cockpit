@@ -8,7 +8,7 @@
  * ───────────────────────────────────────────── */
 
 import { useThemeStore } from './themeStore';
-import { darkColors, lightColors, type ColorPalette } from './colors';
+import { darkColors, type ColorPalette } from './colors';
 
 export { darkColors, lightColors } from './colors';
 export type { ColorPalette } from './colors';
