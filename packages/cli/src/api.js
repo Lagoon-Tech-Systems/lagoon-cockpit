@@ -67,7 +67,10 @@ function request(method, apiPath, body = null) {
     });
 
     req.on("error", reject);
-    req.on("timeout", () => { req.destroy(); reject(new Error("Request timed out")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Request timed out"));
+    });
     if (body) req.write(JSON.stringify(body));
     req.end();
   });
@@ -115,19 +118,27 @@ async function refreshAndRetry(method, apiPath, body) {
   const reqBody = JSON.stringify({ refreshToken: server.refreshToken });
 
   const data = await new Promise((resolve, reject) => {
-    const req = client.request({
-      hostname: parsed.hostname, port: parsed.port, path: parsed.pathname,
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(reqBody) },
-      timeout: 10000,
-    }, (res) => {
-      const chunks = [];
-      res.on("data", (c) => chunks.push(c));
-      res.on("end", () => {
-        try { resolve(JSON.parse(Buffer.concat(chunks).toString())); }
-        catch { reject(new Error("Refresh failed")); }
-      });
-    });
+    const req = client.request(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port,
+        path: parsed.pathname,
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(reqBody) },
+        timeout: 10000,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString()));
+          } catch {
+            reject(new Error("Refresh failed"));
+          }
+        });
+      },
+    );
     req.on("error", reject);
     req.write(reqBody);
     req.end();
