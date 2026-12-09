@@ -1,5 +1,11 @@
 # Lagoon Cockpit Windows Agent — Deployment Script
 # Run this on the Windows VPS as Administrator
+#
+# -Python: the python.exe to install with and to run the service under.
+
+param(
+    [string]$Python = "C:\Program Files\Python312\python.exe"
+)
 
 $ErrorActionPreference = "Stop"
 $AGENT_DIR = "C:\lagoon\cockpit-agent"
@@ -29,7 +35,7 @@ if (!(Test-Path "$AGENT_DIR\.env")) {
 # Install dependencies
 Write-Host "Installing Python dependencies..." -ForegroundColor Cyan
 Push-Location $AGENT_DIR
-& "C:\Program Files\Python312\python.exe" -m pip install -r requirements.txt --quiet
+& $Python -m pip install -r requirements.txt --quiet
 Pop-Location
 Write-Host "Dependencies installed" -ForegroundColor Green
 
@@ -42,13 +48,13 @@ if ($svc) {
         Start-Sleep -Seconds 2
     }
     Write-Host "Removing existing service..." -ForegroundColor Yellow
-    & "C:\Program Files\Python312\python.exe" "$AGENT_DIR\service_wrapper.py" remove
+    & $Python "$AGENT_DIR\service_wrapper.py" remove
     Start-Sleep -Seconds 2
 }
 
 # Install and start service
 Write-Host "Installing Windows Service..." -ForegroundColor Cyan
-& "C:\Program Files\Python312\python.exe" "$AGENT_DIR\service_wrapper.py" install
+& $Python "$AGENT_DIR\service_wrapper.py" install
 Start-Sleep -Seconds 1
 
 Write-Host "Starting service..." -ForegroundColor Cyan
