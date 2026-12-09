@@ -136,6 +136,46 @@ jobs:
         run: python -m ruff check packages/windows-agent
       - run: cd packages/windows-agent && python -m pytest -q
 
+  # The agent on Windows, installed and run as a service by deploy.ps1, as on a
+  # host, on a throwaway runner with a throwaway key. The calls only read: no
+  # service is started or stopped through the agent, and no process is killed.
+  service-windows-agent:
+    name: Windows agent service
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Test on Windows
+        run: |
+          python -m pip install -r packages/windows-agent/requirements-dev.txt
+          cd packages/windows-agent
+          python -m pytest -q
+      - name: Write a throwaway configuration
+        run: |
+          $key = [guid]::NewGuid().ToString("N")
+          $secret = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+          Write-Output "::add-mask::$key"
+          Write-Output "::add-mask::$secret"
+          New-Item -ItemType Directory -Force -Path C:\lagoon\cockpit-agent | Out-Null
+          Set-Content -Path C:\lagoon\cockpit-agent\.env -Value "API_KEY=$key", "JWT_SECRET=$secret", "SERVER_NAME=ci", "PORT=3001"
+          Add-Content -Path $env:GITHUB_ENV -Value "AGENT_API_KEY=$key"
+      - name: Install and start the service with deploy.ps1
+        run: packages/windows-agent/deploy.ps1 -Python (Get-Command python).Source
+      - name: Call the agent
+        run: python packages/windows-agent/scripts/service_smoke.py http://127.0.0.1:3001 --service LagoonCockpitAgent
+      - name: Stop and remove the service
+        run: |
+          Stop-Service LagoonCockpitAgent
+          python C:\lagoon\cockpit-agent\service_wrapper.py remove
+      - name: Show the service and its events
+        if: failure()
+        run: |
+          Get-Service LagoonCockpitAgent -ErrorAction SilentlyContinue | Format-List *
+          Get-EventLog -LogName Application -Newest 20 | Format-List TimeGenerated, Source, EntryType, Message
+
   build-docker:
     name: Docker Build Check
     runs-on: ubuntu-latest
