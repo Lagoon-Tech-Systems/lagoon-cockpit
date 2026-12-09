@@ -174,7 +174,7 @@ jobs:
         if: failure()
         run: |
           Get-Service LagoonCockpitAgent -ErrorAction SilentlyContinue | Format-List *
-          Get-EventLog -LogName Application -Newest 20 | Format-List TimeGenerated, Source, EntryType, Message
+          Get-WinEvent -LogName Application -MaxEvents 20 | Format-List TimeCreated, ProviderName, LevelDisplayName, Message
 
   build-docker:
     name: Docker Build Check

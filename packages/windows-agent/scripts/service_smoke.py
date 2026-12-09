@@ -54,6 +54,7 @@ def wait_for_health(base, tries):
             if status == 200 and answer.get("status") == "ok":
                 return attempt
         except OSError:
+            # The agent is not listening yet: try again after the pause.
             pass
         time.sleep(2)
     fail(f"/health did not answer ok after {tries} tries")
