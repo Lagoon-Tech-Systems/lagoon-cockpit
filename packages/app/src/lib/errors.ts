@@ -18,3 +18,15 @@ export function sanitizeErrorMessage(err: unknown, fallback: string): string {
   if (UNSAFE_PATTERNS.some((p) => p.test(msg))) return fallback;
   return msg.length > 200 ? msg.slice(0, 200) + '\u2026' : msg;
 }
+
+/**
+ * The message of a caught value, typed for `catch (e)`: the `message` of an
+ * Error or of any object that has one, as reading `e.message` gave, and the
+ * value as text otherwise.
+ */
+export function errorMessage(err: unknown): string {
+  if (typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string') {
+    return err.message;
+  }
+  return String(err);
+}

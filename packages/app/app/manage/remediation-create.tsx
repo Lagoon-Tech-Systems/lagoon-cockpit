@@ -18,6 +18,7 @@ import { apiFetch } from '../../src/lib/api';
 import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
+import { errorMessage } from '../../src/lib/errors';
 
 const PRO_API = '/api/ext/cockpit-pro';
 
@@ -103,8 +104,8 @@ function RemediationCreateContent() {
       setActionConfig(rule.action_config ? JSON.stringify(rule.action_config, null, 2) : '');
       setCooldownSeconds(String(rule.cooldown_seconds));
       setEnabled(rule.enabled);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoadingRule(false);
     }
@@ -188,8 +189,8 @@ function RemediationCreateContent() {
       }
 
       router.back();
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     } finally {
       setSaving(false);
     }

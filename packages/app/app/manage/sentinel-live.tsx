@@ -74,7 +74,7 @@ export default function SentinelLiveScreen() {
         setUnavailable(null);
         setAlerts(r.alerts || []);
       }
-    } catch (e: any) {
+    } catch (e) {
       setError(sanitizeErrorMessage(e, 'Failed to load Sentinel alerts'));
     } finally {
       setLoading(false);

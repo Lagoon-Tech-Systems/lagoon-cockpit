@@ -411,7 +411,7 @@ function UptimeDetailContent() {
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => router.push(`/manage/uptime-create?id=${id}` as any)}
+              onPress={() => router.push(`/manage/uptime-create?id=${id}`)}
             >
               <Ionicons name="create-outline" size={18} color={COLORS.orange} />
               <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Edit</Text>
@@ -483,7 +483,7 @@ function UptimeDetailContent() {
             <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: 12 }}>
               <View style={{ width: 70, height: 24, borderRadius: 12, backgroundColor: COLORS.border }} />
             </View>
-            <View style={{ width: '100%' as any, height: 14, borderRadius: 4, marginTop: 12, backgroundColor: COLORS.border }} />
+            <View style={{ width: '100%', height: 14, borderRadius: 4, marginTop: 12, backgroundColor: COLORS.border }} />
             <View style={{ width: 150, height: 14, borderRadius: 4, marginTop: 6, backgroundColor: COLORS.border }} />
           </View>
           <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md }}>

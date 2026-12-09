@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: SPACING.md,
   },
-  gridRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm } as any,
+  gridRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   empty: { color: COLORS.textTertiary, fontSize: 14, fontStyle: 'italic', marginBottom: SPACING.lg },
   card: {
     backgroundColor: COLORS.card,

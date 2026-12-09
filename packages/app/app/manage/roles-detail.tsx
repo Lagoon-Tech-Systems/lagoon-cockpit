@@ -262,7 +262,7 @@ function RolesDetailContent() {
               <Text style={styles.headerTitle}>{role.name}</Text>
               {!role.is_system && (
                 <TouchableOpacity
-                  onPress={() => router.push(`/manage/roles-create?id=${id}` as any)}
+                  onPress={() => router.push(`/manage/roles-create?id=${id}`)}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
                   <Ionicons name="create-outline" size={20} color={COLORS.blue} />

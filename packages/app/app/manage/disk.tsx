@@ -200,7 +200,7 @@ export default function DiskScreen() {
             <TouchableOpacity
               key={cat.key}
               style={styles.categoryCard}
-              onPress={() => hasRoute && router.push(cat.route as any)}
+              onPress={() => cat.route !== null && router.push(cat.route)}
               activeOpacity={hasRoute ? 0.7 : 1}
             >
               <View style={styles.categoryHeader}>

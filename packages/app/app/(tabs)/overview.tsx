@@ -4,6 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easi
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useServerStore } from '../../src/stores/serverStore';
 import { useDashboardStore } from '../../src/stores/dashboardStore';
+import type { ContainerSummary, OverviewData, StackSummary, WindowsService } from '../../src/stores/dashboardStore';
 import { apiFetch } from '../../src/lib/api';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
@@ -204,18 +205,18 @@ export default function OverviewScreen() {
     try {
       setError(null);
 
-      const overviewData = await apiFetch<any>('/api/overview');
+      const overviewData = await apiFetch<OverviewData>('/api/overview');
       setOverview(overviewData);
 
       const detectedPlatform = overviewData.platform === 'windows' ? 'windows' : 'linux';
 
       if (detectedPlatform === 'windows') {
-        const servicesData = await apiFetch<any>('/api/services');
+        const servicesData = await apiFetch<{ services: WindowsService[] }>('/api/services');
         useDashboardStore.getState().setServices(servicesData.services);
       } else {
         const [containerData, stackData] = await Promise.all([
-          apiFetch<any>('/api/containers'),
-          apiFetch<any>('/api/stacks'),
+          apiFetch<{ containers: ContainerSummary[] }>('/api/containers'),
+          apiFetch<{ stacks: StackSummary[] }>('/api/stacks'),
         ]);
         setContainers(containerData.containers);
         setStacks(stackData.stacks);
@@ -598,7 +599,7 @@ export default function OverviewScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   content: { padding: SPACING.lg, paddingBottom: 48, backgroundColor: COLORS.bgDeep },
-  contentTablet: { paddingHorizontal: SPACING.xxxl, maxWidth: 960, alignSelf: 'center', width: '100%' as any },
+  contentTablet: { paddingHorizontal: SPACING.xxxl, maxWidth: 960, alignSelf: 'center', width: '100%' },
 
   /* Header */
   headerBanner: {

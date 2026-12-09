@@ -16,6 +16,7 @@ import { apiFetch } from '../../src/lib/api';
 import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
+import { errorMessage } from '../../src/lib/errors';
 
 /* ---------- types ---------- */
 
@@ -178,8 +179,8 @@ function ChatOpsContent() {
       ]);
       setChannels(channelsRes.channels ?? []);
       setMessages(messagesRes);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -203,8 +204,8 @@ function ChatOpsContent() {
         method: 'POST',
       });
       Alert.alert('Success', `Test message sent to "${channel.name}".`);
-    } catch (e: any) {
-      Alert.alert('Test Failed', e.message);
+    } catch (e) {
+      Alert.alert('Test Failed', errorMessage(e));
     } finally {
       setTestingId(null);
     }
@@ -223,8 +224,8 @@ function ChatOpsContent() {
               method: 'DELETE',
             });
             setChannels((prev) => prev.filter((c) => c.id !== channel.id));
-          } catch (e: any) {
-            Alert.alert('Error', e.message);
+          } catch (e) {
+            Alert.alert('Error', errorMessage(e));
           }
         },
       },
@@ -334,7 +335,7 @@ function ChatOpsContent() {
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() =>
-                        router.push(`/manage/chatops-create?id=${channel.id}` as any)
+                        router.push(`/manage/chatops-create?id=${channel.id}`)
                       }
                     >
                       <GlassCard style={styles.channelCard}>
@@ -544,7 +545,7 @@ function ChatOpsContent() {
       {activeTab === 'channels' && (
         <TouchableOpacity
           style={styles.fab}
-          onPress={() => router.push('/manage/chatops-create' as any)}
+          onPress={() => router.push('/manage/chatops-create')}
           activeOpacity={0.8}
         >
           <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />

@@ -6,6 +6,7 @@ import { apiFetch } from '../../src/lib/api';
 import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { TactileCard } from '../../src/components/ui/TactileCard';
+import { errorMessage } from '../../src/lib/errors';
 
 interface Integration {
   id: string;
@@ -28,8 +29,8 @@ export default function IntegrationsScreen() {
     try {
       const data = await apiFetch<{ integrations: Integration[] }>('/api/integrations');
       setIntegrations(data.integrations);
-    } catch (err: any) {
-      console.error('Failed to fetch integrations:', err.message);
+    } catch (err) {
+      console.error('Failed to fetch integrations:', errorMessage(err));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -50,8 +51,8 @@ export default function IntegrationsScreen() {
         result.ok ? 'Connection OK' : 'Connection Failed',
         `${result.message}${result.latencyMs ? ` (${result.latencyMs}ms)` : ''}`
       );
-    } catch (err: any) {
-      Alert.alert('Test Failed', err.message);
+    } catch (err) {
+      Alert.alert('Test Failed', errorMessage(err));
     }
   };
 
@@ -65,8 +66,8 @@ export default function IntegrationsScreen() {
           try {
             await apiFetch(`/api/integrations/${id}`, { method: 'DELETE' });
             setIntegrations((prev) => prev.filter((i) => i.id !== id));
-          } catch (err: any) {
-            Alert.alert('Error', err.message);
+          } catch (err) {
+            Alert.alert('Error', errorMessage(err));
           }
         },
       },

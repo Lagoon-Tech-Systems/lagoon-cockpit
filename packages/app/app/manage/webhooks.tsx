@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../../src/lib/api';
 import { useServerStore } from '../../src/stores/serverStore';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { errorMessage } from '../../src/lib/errors';
 
 /* ---------- types ---------- */
 interface Webhook {
@@ -45,8 +46,8 @@ export default function WebhooksScreen() {
     try {
       const res = await apiFetch<{ webhooks: Webhook[] }>('/api/webhooks');
       setWebhooks(res.webhooks ?? []);
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     }
   }, []);
 
@@ -71,8 +72,8 @@ export default function WebhooksScreen() {
           try {
             await apiFetch(`/api/webhooks/${wh.id}`, { method: 'DELETE' });
             setWebhooks((prev) => prev.filter((w) => w.id !== wh.id));
-          } catch (e: any) {
-            Alert.alert('Error', e.message);
+          } catch (e) {
+            Alert.alert('Error', errorMessage(e));
           }
         },
       },
@@ -123,8 +124,8 @@ export default function WebhooksScreen() {
       setHeaders('');
       setShowForm(false);
       await fetchWebhooks();
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     } finally {
       setSaving(false);
     }

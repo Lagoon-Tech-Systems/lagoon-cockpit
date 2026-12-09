@@ -98,24 +98,24 @@ export default function ContainerCard({
       </View>
 
       {/* Resource bars (if available) */}
-      {(container as any).cpuPercent !== undefined || (container as any).memoryPercent !== undefined ? (
+      {container.cpuPercent !== undefined || container.memoryPercent !== undefined ? (
         <View style={styles.resourceRow}>
-          {(container as any).cpuPercent !== undefined && (
+          {container.cpuPercent !== undefined && (
             <View style={styles.resourceItem}>
               <View style={styles.resourceLabelRow}>
                 <Text style={styles.resourceLabel}>CPU</Text>
-                <Text style={styles.resourceValue}>{((container as any).cpuPercent ?? 0).toFixed(1)}%</Text>
+                <Text style={styles.resourceValue}>{(container.cpuPercent ?? 0).toFixed(1)}%</Text>
               </View>
-              <MiniBar value={(container as any).cpuPercent ?? 0} color={COLORS.blue} />
+              <MiniBar value={container.cpuPercent ?? 0} color={COLORS.blue} />
             </View>
           )}
-          {(container as any).memoryPercent !== undefined && (
+          {container.memoryPercent !== undefined && (
             <View style={styles.resourceItem}>
               <View style={styles.resourceLabelRow}>
                 <Text style={styles.resourceLabel}>MEM</Text>
-                <Text style={styles.resourceValue}>{((container as any).memoryPercent ?? 0).toFixed(1)}%</Text>
+                <Text style={styles.resourceValue}>{(container.memoryPercent ?? 0).toFixed(1)}%</Text>
               </View>
-              <MiniBar value={(container as any).memoryPercent ?? 0} color={COLORS.purple} />
+              <MiniBar value={container.memoryPercent ?? 0} color={COLORS.purple} />
             </View>
           )}
         </View>

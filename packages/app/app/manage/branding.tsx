@@ -110,7 +110,7 @@ function BrandingListContent() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/branding-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/branding-detail?id=${item.id}`)}
         >
           <View style={styles.cardBody}>
             {/* Name + active badge */}
@@ -220,7 +220,7 @@ function BrandingListContent() {
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.8}
-        onPress={() => router.push('/manage/branding-create' as any)}
+        onPress={() => router.push('/manage/branding-create')}
       >
         <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />
       </TouchableOpacity>

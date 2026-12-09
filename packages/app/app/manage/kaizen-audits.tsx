@@ -52,7 +52,7 @@ export default function KaizenAuditsScreen() {
         setUnavailable(null);
         setAudits(r.audits || []);
       }
-    } catch (e: any) {
+    } catch (e) {
       setError(sanitizeErrorMessage(e, 'Failed to load Kaizen audits'));
     } finally {
       setLoading(false);

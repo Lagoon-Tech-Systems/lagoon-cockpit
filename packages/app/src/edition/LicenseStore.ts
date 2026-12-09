@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { apiFetch } from "../lib/api";
 import { EDITION_RANK } from "./features";
+import { errorMessage } from '../lib/errors';
 
 export interface EditionLimits {
   servers?: number;
@@ -20,6 +21,8 @@ export interface EditionState {
   org: string | null;
   expiresAt: string | null;
   graceMode: boolean;
+  /** Not set by fetchEdition today, so always undefined. */
+  graceDaysLeft?: number;
   extensions: string[];
   isLoaded: boolean;
   isLoading: boolean;
@@ -66,7 +69,7 @@ export const useLicenseStore = create<EditionState>((set, get) => ({
         isLoaded: true,
         isLoading: false,
       });
-    } catch (err: any) {
+    } catch (err) {
       // Default to CE on failure (don't block the app)
       set({
         edition: "ce",
@@ -74,7 +77,7 @@ export const useLicenseStore = create<EditionState>((set, get) => ({
         limits: {},
         isLoaded: true,
         isLoading: false,
-        error: err.message,
+        error: errorMessage(err),
       });
     }
   },

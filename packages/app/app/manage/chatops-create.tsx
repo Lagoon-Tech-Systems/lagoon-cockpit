@@ -18,6 +18,7 @@ import { apiFetch } from '../../src/lib/api';
 import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
+import { errorMessage } from '../../src/lib/errors';
 
 /* ---------- types ---------- */
 
@@ -106,8 +107,8 @@ function ChatOpsCreateContent() {
       }
       setSubscribedEvents(new Set((channel.subscribed_events ?? []) as EventType[]));
       setEnabled(channel.enabled);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoadingChannel(false);
     }
@@ -182,8 +183,8 @@ function ChatOpsCreateContent() {
       }
 
       router.back();
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     } finally {
       setSaving(false);
     }

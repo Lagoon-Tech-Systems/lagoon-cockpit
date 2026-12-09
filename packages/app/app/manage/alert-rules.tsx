@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../../src/lib/api';
 import { useServerStore } from '../../src/stores/serverStore';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { errorMessage } from '../../src/lib/errors';
 
 /* ---------- types ---------- */
 interface AlertRule {
@@ -65,8 +66,8 @@ export default function AlertRulesScreen() {
       ]);
       setRules(rulesRes.rules ?? []);
       setEvents(eventsRes.events ?? []);
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     }
   }, []);
 
@@ -90,8 +91,8 @@ export default function AlertRulesScreen() {
       setRules((prev) =>
         prev.map((r) => (r.id === rule.id ? { ...r, enabled: !r.enabled } : r))
       );
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     }
   };
 
@@ -106,8 +107,8 @@ export default function AlertRulesScreen() {
           try {
             await apiFetch(`/api/alerts/rules/${rule.id}`, { method: 'DELETE' });
             setRules((prev) => prev.filter((r) => r.id !== rule.id));
-          } catch (e: any) {
-            Alert.alert('Error', e.message);
+          } catch (e) {
+            Alert.alert('Error', errorMessage(e));
           }
         },
       },
@@ -137,8 +138,8 @@ export default function AlertRulesScreen() {
       setDuration('');
       setShowForm(false);
       await fetchData();
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     } finally {
       setSaving(false);
     }

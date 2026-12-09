@@ -29,9 +29,9 @@ export const COLORS: ColorPalette = new Proxy(darkColors, {
   get(_target, prop: string) {
     try {
       const storeColors = useThemeStore.getState().colors;
-      return (storeColors as any)[prop];
+      return storeColors[prop as keyof ColorPalette];
     } catch {
-      return (darkColors as any)[prop];
+      return darkColors[prop as keyof ColorPalette];
     }
   },
 });
