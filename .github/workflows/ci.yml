@@ -165,7 +165,7 @@ jobs:
       - name: Install and start the service with deploy.ps1
         run: packages/windows-agent/deploy.ps1 -Python (Get-Command python).Source
       - name: Call the agent
-        run: python packages/windows-agent/scripts/service_smoke.py http://127.0.0.1:3001 --service LagoonCockpitAgent-break-on-purpose
+        run: python packages/windows-agent/scripts/service_smoke.py http://127.0.0.1:3001 --service LagoonCockpitAgent
       - name: Stop and remove the service
         run: |
           Stop-Service LagoonCockpitAgent
