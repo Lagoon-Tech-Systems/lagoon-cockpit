@@ -3,22 +3,32 @@
 const { loadConfig, saveConfig, request, authenticate } = require("./api");
 
 const COLORS = {
-  reset: "\x1b[0m", bold: "\x1b[1m", dim: "\x1b[2m",
-  red: "\x1b[31m", green: "\x1b[32m", yellow: "\x1b[33m",
-  blue: "\x1b[34m", cyan: "\x1b[36m", white: "\x1b[37m", gray: "\x1b[90m",
+  reset: "\x1b[0m",
+  bold: "\x1b[1m",
+  dim: "\x1b[2m",
+  red: "\x1b[31m",
+  green: "\x1b[32m",
+  yellow: "\x1b[33m",
+  blue: "\x1b[34m",
+  cyan: "\x1b[36m",
+  white: "\x1b[37m",
+  gray: "\x1b[90m",
 };
 
 const c = (color, text) => `${COLORS[color]}${text}${COLORS.reset}`;
 
 function formatBytes(bytes) {
   if (bytes === 0) return "0 B";
-  const k = 1024, sizes = ["B", "KB", "MB", "GB", "TB"];
+  const k = 1024,
+    sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
 }
 
 function formatUptime(seconds) {
-  const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.floor((seconds % 3600) / 60);
+  const d = Math.floor(seconds / 86400),
+    h = Math.floor((seconds % 86400) / 3600),
+    m = Math.floor((seconds % 3600) / 60);
   if (d > 0) return `${d}d ${h}h ${m}m`;
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
@@ -59,7 +69,13 @@ const commands = {
       const serverName = name || data.serverName || "Server";
       const config = loadConfig();
       const existing = config.servers.findIndex((s) => s.url === url);
-      const entry = { name: serverName, url: url.replace(/\/+$/, ""), token: data.accessToken, refreshToken: data.refreshToken, role: data.role };
+      const entry = {
+        name: serverName,
+        url: url.replace(/\/+$/, ""),
+        token: data.accessToken,
+        refreshToken: data.refreshToken,
+        role: data.role,
+      };
       if (existing >= 0) config.servers[existing] = entry;
       else config.servers.push(entry);
       config.active = serverName;
@@ -72,7 +88,10 @@ const commands = {
 
   async servers() {
     const config = loadConfig();
-    if (!config.servers.length) { console.log(c("dim", "No servers configured. Run: cockpit connect <url> <key>")); return; }
+    if (!config.servers.length) {
+      console.log(c("dim", "No servers configured. Run: cockpit connect <url> <key>"));
+      return;
+    }
     for (const s of config.servers) {
       const active = s.name === config.active ? c("green", " ← active") : "";
       console.log(`  ${c("bold", s.name)} ${c("dim", s.url)}${active}`);
@@ -81,10 +100,16 @@ const commands = {
 
   async use(args) {
     const [name] = args;
-    if (!name) { console.log("Usage: cockpit use <server-name>"); return; }
+    if (!name) {
+      console.log("Usage: cockpit use <server-name>");
+      return;
+    }
     const config = loadConfig();
     const server = config.servers.find((s) => s.name === name);
-    if (!server) { console.error(c("red", `Server "${name}" not found`)); return; }
+    if (!server) {
+      console.error(c("red", `Server "${name}" not found`));
+      return;
+    }
     config.active = name;
     saveConfig(config);
     console.log(c("green", `✓ Switched to ${name}`));
@@ -95,11 +120,19 @@ const commands = {
     const s = data.system;
     console.log(`\n${c("bold", data.serverName)} ${c("dim", "— up " + formatUptime(s.uptimeSeconds))}\n`);
     console.log(`  CPU   ${progressBar(s.cpuPercent)} ${s.cpuPercent.toFixed(1)}% (${s.cpuCount} cores)`);
-    console.log(`  RAM   ${progressBar(s.memory.percent)} ${s.memory.percent.toFixed(1)}% (${formatBytes(s.memory.used)} / ${formatBytes(s.memory.total)})`);
-    console.log(`  Disk  ${progressBar(s.disk.percent)} ${s.disk.percent.toFixed(1)}% (${formatBytes(s.disk.used)} / ${formatBytes(s.disk.total)})`);
+    console.log(
+      `  RAM   ${progressBar(s.memory.percent)} ${s.memory.percent.toFixed(1)}% (${formatBytes(s.memory.used)} / ${formatBytes(s.memory.total)})`,
+    );
+    console.log(
+      `  Disk  ${progressBar(s.disk.percent)} ${s.disk.percent.toFixed(1)}% (${formatBytes(s.disk.used)} / ${formatBytes(s.disk.total)})`,
+    );
     console.log(`  Load  ${s.load.load1.toFixed(2)} / ${s.load.load5.toFixed(2)} / ${s.load.load15.toFixed(2)}`);
-    console.log(`\n  Containers: ${c("green", data.containers.running)} running, ${data.containers.stopped > 0 ? c("red", data.containers.stopped) : "0"} stopped, ${data.containers.unhealthy > 0 ? c("yellow", data.containers.unhealthy) : "0"} unhealthy`);
-    console.log(`  Stacks: ${data.stacks.total} total, ${data.stacks.allHealthy ? c("green", "all healthy") : c("red", "issues detected")}\n`);
+    console.log(
+      `\n  Containers: ${c("green", data.containers.running)} running, ${data.containers.stopped > 0 ? c("red", data.containers.stopped) : "0"} stopped, ${data.containers.unhealthy > 0 ? c("yellow", data.containers.unhealthy) : "0"} unhealthy`,
+    );
+    console.log(
+      `  Stacks: ${data.stacks.total} total, ${data.stacks.allHealthy ? c("green", "all healthy") : c("red", "issues detected")}\n`,
+    );
   },
 
   async ps(args) {
@@ -111,7 +144,13 @@ const commands = {
 
     table(
       ["", "NAME", "STATE", "IMAGE", "STACK"],
-      list.map((c) => [statusDot(c.state), c.name, c.state, c.image.split(":")[0].split("/").pop(), c.composeProject || "-"])
+      list.map((c) => [
+        statusDot(c.state),
+        c.name,
+        c.state,
+        c.image.split(":")[0].split("/").pop(),
+        c.composeProject || "-",
+      ]),
     );
     console.log(c("dim", `  ${list.length} containers\n`));
   },
@@ -120,13 +159,22 @@ const commands = {
     const data = await request("GET", "/api/stacks");
     table(
       ["", "STACK", "STATUS", "CONTAINERS", "RUNNING"],
-      data.stacks.map((s) => [s.stopped > 0 ? c("red", "●") : c("green", "●"), s.name, s.status, s.containerCount, `${s.running}/${s.containerCount}`])
+      data.stacks.map((s) => [
+        s.stopped > 0 ? c("red", "●") : c("green", "●"),
+        s.name,
+        s.status,
+        s.containerCount,
+        `${s.running}/${s.containerCount}`,
+      ]),
     );
   },
 
   async logs(args) {
     const [id, ...rest] = args;
-    if (!id) { console.log("Usage: cockpit logs <container-id-or-name> [--tail N] [--search query]"); return; }
+    if (!id) {
+      console.log("Usage: cockpit logs <container-id-or-name> [--tail N] [--search query]");
+      return;
+    }
     const tail = rest.includes("--tail") ? rest[rest.indexOf("--tail") + 1] : "50";
     const searchIdx = rest.indexOf("--search");
 
@@ -145,7 +193,10 @@ const commands = {
 
   async exec(args) {
     const [id, ...cmdParts] = args;
-    if (!id || !cmdParts.length) { console.log("Usage: cockpit exec <container> <command>"); return; }
+    if (!id || !cmdParts.length) {
+      console.log("Usage: cockpit exec <container> <command>");
+      return;
+    }
     const command = cmdParts.join(" ");
     try {
       const result = await request("POST", `/api/containers/${id}/exec`, { command });
@@ -156,15 +207,21 @@ const commands = {
     }
   },
 
-  async start(args) { await containerAction(args[0], "start"); },
-  async stop(args) { await containerAction(args[0], "stop"); },
-  async restart(args) { await containerAction(args[0], "restart"); },
+  async start(args) {
+    await containerAction(args[0], "start");
+  },
+  async stop(args) {
+    await containerAction(args[0], "stop");
+  },
+  async restart(args) {
+    await containerAction(args[0], "restart");
+  },
 
   async images() {
     const data = await request("GET", "/api/images");
     table(
       ["IMAGE", "SIZE", "CONTAINERS"],
-      data.images.map((img) => [img.repoTags[0] || img.id.slice(7, 19), formatBytes(img.size), img.containers])
+      data.images.map((img) => [img.repoTags[0] || img.id.slice(7, 19), formatBytes(img.size), img.containers]),
     );
     const total = data.images.reduce((s, img) => s + img.size, 0);
     console.log(c("dim", `  ${data.images.length} images, ${formatBytes(total)} total\n`));
@@ -211,7 +268,7 @@ const commands = {
         cert.daysRemaining <= 14 ? c("yellow", cert.daysRemaining + "d") : c("green", cert.daysRemaining + "d"),
         cert.issuer,
         cert.expiresAt?.split("T")[0] || "-",
-      ])
+      ]),
     );
   },
 
@@ -224,7 +281,7 @@ const commands = {
         ep.name,
         ep.status || "ERR",
         `${ep.responseTime}ms`,
-      ])
+      ]),
     );
   },
 
@@ -290,7 +347,10 @@ ${c("bold", "Config:")}
 };
 
 async function containerAction(id, action) {
-  if (!id) { console.log(`Usage: cockpit ${action} <container-id-or-name>`); return; }
+  if (!id) {
+    console.log(`Usage: cockpit ${action} <container-id-or-name>`);
+    return;
+  }
   try {
     await request("POST", `/api/containers/${id}/${action}`);
     console.log(c("green", `  ✓ ${action}ed ${id}`));
