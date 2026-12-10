@@ -4,7 +4,8 @@ const path = require("path");
 const { availableFeatures, defaultLimits, CE_LIMITS } = require("./features");
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "..", "data");
-const GRACE_PERIOD_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const DAY_MS = 24 * 60 * 60 * 1000;
+const GRACE_PERIOD_MS = 14 * DAY_MS; // 14 days
 
 /**
  * Load and validate the license key.
@@ -87,7 +88,7 @@ function loadLicense() {
         // Within grace period — decode without verification to get claims
         const decoded = jwt.decode(licenseKey);
         const editionName = decoded?.edition || "ce";
-        const daysLeft = Math.ceil((graceEnd - Date.now()) / (24 * 60 * 60 * 1000));
+        const daysLeft = Math.ceil((graceEnd - Date.now()) / DAY_MS);
 
         console.warn(
           `[LICENSE] License expired but within grace period (${daysLeft} days left) — ${editionName} features still active`,
@@ -101,7 +102,7 @@ function loadLicense() {
           customer: decoded?.sub || null,
           exp: decoded?.exp || null,
           graceMode: true,
-          graceDaysLeft: daysLeft,
+          graceEndsAt: graceEnd,
         };
       }
 
@@ -114,4 +115,23 @@ function loadLicense() {
   }
 }
 
-module.exports = { loadLicense };
+/**
+ * The answer of GET /api/edition. In the grace period, graceDaysLeft is counted
+ * from `now`, so it stays right however long the API has been running.
+ */
+function editionResponse(edition, extensions, now = Date.now()) {
+  const graceDaysLeft =
+    edition.graceMode && edition.graceEndsAt ? Math.max(0, Math.ceil((edition.graceEndsAt - now) / DAY_MS)) : null;
+  return {
+    edition: edition.name,
+    features: edition.features || [],
+    limits: edition.limits || {},
+    org: edition.org || null,
+    expiresAt: edition.exp ? new Date(edition.exp * 1000).toISOString() : null,
+    graceMode: edition.graceMode || false,
+    graceDaysLeft,
+    extensions: (extensions || []).map((e) => e.name),
+  };
+}
+
+module.exports = { loadLicense, editionResponse };
