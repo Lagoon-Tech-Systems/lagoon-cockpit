@@ -15,6 +15,7 @@ import { apiFetch } from '../../src/lib/api';
 import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
+import { errorMessage } from '../../src/lib/errors';
 
 const PRO_API = '/api/ext/cockpit-pro';
 
@@ -130,8 +131,8 @@ function RemediationContent() {
       ]);
       setRules(rulesRes.rules ?? []);
       setHistory(historyRes.history ?? []);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -157,8 +158,8 @@ function RemediationContent() {
       setRules((prev) =>
         prev.map((r) => (r.id === rule.id ? { ...r, enabled: !r.enabled } : r))
       );
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     }
   };
 
@@ -173,8 +174,8 @@ function RemediationContent() {
           try {
             await apiFetch(`${PRO_API}/remediation/rules/${rule.id}`, { method: 'DELETE' });
             setRules((prev) => prev.filter((r) => r.id !== rule.id));
-          } catch (e: any) {
-            Alert.alert('Error', e.message);
+          } catch (e) {
+            Alert.alert('Error', errorMessage(e));
           }
         },
       },
@@ -183,11 +184,11 @@ function RemediationContent() {
 
   /* navigate to create/edit */
   const openCreate = () => {
-    router.push('/manage/remediation-create' as any);
+    router.push('/manage/remediation-create');
   };
 
   const openEdit = (rule: RemediationRule) => {
-    router.push(`/manage/remediation-create?id=${rule.id}` as any);
+    router.push(`/manage/remediation-create?id=${rule.id}`);
   };
 
   /* ---------- render: error ---------- */

@@ -288,7 +288,7 @@ function StatusPageDetailContent() {
           <View style={styles.headerTop}>
             <Text style={styles.headerTitle}>{page.name}</Text>
             <TouchableOpacity
-              onPress={() => router.push(`/manage/status-page-create?id=${id}` as any)}
+              onPress={() => router.push(`/manage/status-page-create?id=${id}`)}
               hitSlop={8}
             >
               <Ionicons name="pencil-outline" size={20} color={COLORS.blue} />

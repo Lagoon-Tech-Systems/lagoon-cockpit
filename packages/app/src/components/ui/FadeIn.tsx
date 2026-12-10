@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, Easing } from 'react-native-reanimated';
 
 interface FadeInProps {
@@ -7,7 +8,7 @@ interface FadeInProps {
   duration?: number;
   slide?: boolean;
   children: React.ReactNode;
-  style?: any;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function FadeIn({ index, stagger = 60, duration = 400, slide = false, children, style }: FadeInProps) {

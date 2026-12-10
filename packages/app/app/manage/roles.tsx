@@ -103,7 +103,7 @@ function RolesListContent() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/roles-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/roles-detail?id=${item.id}`)}
         >
           <View style={styles.cardBody}>
             {/* Name + system badge */}
@@ -228,7 +228,7 @@ function RolesListContent() {
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.8}
-        onPress={() => router.push('/manage/roles-create' as any)}
+        onPress={() => router.push('/manage/roles-create')}
       >
         <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />
       </TouchableOpacity>

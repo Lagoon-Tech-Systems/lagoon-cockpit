@@ -17,7 +17,7 @@ export function EditionProvider({ children }: EditionProviderProps) {
   const accessToken = useServerStore((s) => s.accessToken);
   const fetchEdition = useLicenseStore((s) => s.fetchEdition);
   const graceMode = useLicenseStore((s) => s.graceMode);
-  const graceDaysLeft = useLicenseStore((s) => (s as any).graceDaysLeft);
+  const graceDaysLeft = useLicenseStore((s) => s.graceDaysLeft);
 
   // Fetch edition info when authenticated
   useEffect(() => {

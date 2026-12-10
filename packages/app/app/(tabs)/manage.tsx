@@ -73,7 +73,7 @@ function renderMenuItem(
       style={[styles.menuItem, isLocked && styles.menuItemLocked, isTablet && { flex: 1, minWidth: '48%' }]}
       onPress={() => {
         if (isLocked) return; // UpgradePrompt shown inline via lock badge
-        router.push(item.route as any);
+        router.push(item.route);
       }}
       activeOpacity={isLocked ? 1 : 0.7}
     >

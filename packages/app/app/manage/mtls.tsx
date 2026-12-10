@@ -181,7 +181,7 @@ function MtlsListContent() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/mtls-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/mtls-detail?id=${item.id}`)}
         >
           <View style={styles.cardBody}>
             <View style={styles.cardHeaderRow}>
@@ -356,7 +356,7 @@ function MtlsListContent() {
         <TouchableOpacity
           style={styles.fab}
           activeOpacity={0.8}
-          onPress={() => router.push('/manage/mtls-create' as any)}
+          onPress={() => router.push('/manage/mtls-create')}
         >
           <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />
         </TouchableOpacity>

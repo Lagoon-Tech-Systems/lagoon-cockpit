@@ -307,7 +307,7 @@ function IpAllowlistDetailContent() {
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => router.push(`/manage/ip-allowlist-edit?id=${id}` as any)}
+              onPress={() => router.push(`/manage/ip-allowlist-edit?id=${id}`)}
             >
               <Ionicons name="create-outline" size={18} color={COLORS.blue} />
               <Text style={styles.actionBtnText}>Edit Rule</Text>

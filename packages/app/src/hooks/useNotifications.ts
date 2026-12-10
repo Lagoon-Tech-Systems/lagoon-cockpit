@@ -96,7 +96,7 @@ export function useNotifications() {
       try {
         const last = await Notifications.getLastNotificationResponseAsync();
         if (handledColdStart) return;
-        const data: any = last?.notification?.request?.content?.data;
+        const data = last?.notification?.request?.content?.data;
         if (data?.type === 'alert_rule' && data?.eventId) {
           handledColdStart = true;
           router.push(`/events/${data.eventId}`);

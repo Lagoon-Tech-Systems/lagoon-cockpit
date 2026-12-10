@@ -19,6 +19,36 @@ function formatBytes(bytes: number): string {
 
 type Tab = 'stats' | 'logs' | 'exec' | 'env' | 'processes';
 
+/** The fields this screen reads from Docker's inspect answer. */
+interface ContainerInspect {
+  Name?: string;
+  Config?: { Env?: string[]; Image?: string };
+  State?: { Status?: string; RestartCount?: number };
+}
+
+/** GET /api/containers/:id/stats, as the API computes it. */
+interface ContainerStats {
+  cpuPercent: number;
+  memoryUsage: number;
+  memoryLimit: number;
+  memoryPercent: number;
+  networkRx: number;
+  networkTx: number;
+  pids: number;
+}
+
+/** Docker's top answer. */
+interface ContainerTop {
+  Titles: string[];
+  Processes: string[][];
+}
+
+interface LogMatch {
+  lineNumber: number;
+  line: string;
+  context: string[];
+}
+
 function RingGauge({ value, color, size = 80 }: { value: number; color: string; size?: number }) {
   const clampedValue = Math.min(Math.max(value, 0), 100);
   const strokeWidth = 6;
@@ -65,10 +95,10 @@ export default function ContainerDetailScreen() {
   const canAct = userRole === 'admin' || userRole === 'operator';
   const isAdmin = userRole === 'admin';
 
-  const [detail, setDetail] = useState<any>(null);
-  const [stats, setStats] = useState<any>(null);
+  const [detail, setDetail] = useState<ContainerInspect | null>(null);
+  const [stats, setStats] = useState<ContainerStats | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
-  const [processes, setProcesses] = useState<any>(null);
+  const [processes, setProcesses] = useState<ContainerTop | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [showAction, setShowAction] = useState<'start' | 'stop' | 'restart' | 'rebuild' | null>(null);
@@ -82,12 +112,12 @@ export default function ContainerDetailScreen() {
 
   // Log search
   const [logSearch, setLogSearch] = useState('');
-  const [logSearchResults, setLogSearchResults] = useState<any[] | null>(null);
+  const [logSearchResults, setLogSearchResults] = useState<LogMatch[] | null>(null);
 
   const fetchDetail = useCallback(async () => {
     try {
       setFetchError(null);
-      const data = await apiFetch<any>(`/api/containers/${id}`);
+      const data = await apiFetch<{ container: ContainerInspect; stats: ContainerStats | null }>(`/api/containers/${id}`);
       setDetail(data.container);
       setStats(data.stats);
     } catch (err) {
@@ -98,7 +128,7 @@ export default function ContainerDetailScreen() {
 
   const fetchLogs = useCallback(async () => {
     try {
-      const data = await apiFetch<any>(`/api/containers/${id}/logs?tail=200`);
+      const data = await apiFetch<{ lines: string[] }>(`/api/containers/${id}/logs?tail=200`);
       setLogs(data.lines);
     } catch (err) {
       console.error('Failed to fetch logs:', err);
@@ -107,7 +137,7 @@ export default function ContainerDetailScreen() {
 
   const fetchProcesses = useCallback(async () => {
     try {
-      const data = await apiFetch<any>(`/api/containers/${id}/top`);
+      const data = await apiFetch<ContainerTop>(`/api/containers/${id}/top`);
       setProcesses(data);
     } catch (err) {
       console.error('Failed to fetch processes:', err);
@@ -132,7 +162,7 @@ export default function ContainerDetailScreen() {
       const endpoint = showAction === 'rebuild'
         ? `/api/containers/${id}/rebuild`
         : `/api/containers/${id}/${showAction}`;
-      const result = await apiFetch<any>(endpoint, { method: 'POST' });
+      const result = await apiFetch<{ message?: string }>(endpoint, { method: 'POST' });
       setShowAction(null);
       if (showAction === 'rebuild') {
         Alert.alert('Rebuild Complete', result.message || 'Container removed and image pulled.');
@@ -164,7 +194,7 @@ export default function ContainerDetailScreen() {
   const handleLogSearch = async () => {
     if (!logSearch.trim()) { setLogSearchResults(null); return; }
     try {
-      const data = await apiFetch<any>(`/api/containers/${id}/logs/search?q=${encodeURIComponent(logSearch)}&regex=true`);
+      const data = await apiFetch<{ matches: LogMatch[] }>(`/api/containers/${id}/logs/search?q=${encodeURIComponent(logSearch)}&regex=true`);
       setLogSearchResults(data.matches);
     } catch (err) {
       console.error('Log search failed:', err);
@@ -365,7 +395,7 @@ export default function ContainerDetailScreen() {
                   </TouchableOpacity>
                 </View>
                 <View style={styles.terminalContainer}>
-                  {logSearchResults.map((m: any, i: number) => (
+                  {logSearchResults.map((m, i) => (
                     <View key={i} style={styles.logLine}>
                       <Text style={styles.logLineNumber}>{i + 1}</Text>
                       <Text style={styles.logLineText}>{m.line}</Text>

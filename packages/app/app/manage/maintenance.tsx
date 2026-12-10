@@ -13,6 +13,7 @@ import { apiFetch } from '../../src/lib/api';
 import { useServerStore } from '../../src/stores/serverStore';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { errorMessage } from '../../src/lib/errors';
 
 export default function MaintenanceScreen() {
   const { userRole } = useServerStore();
@@ -68,8 +69,8 @@ export default function MaintenanceScreen() {
                 body: JSON.stringify({ enabled: newValue }),
               });
               setEnabled(newValue);
-            } catch (e: any) {
-              Alert.alert('Error', e.message);
+            } catch (e) {
+              Alert.alert('Error', errorMessage(e));
             } finally {
               setToggling(false);
             }

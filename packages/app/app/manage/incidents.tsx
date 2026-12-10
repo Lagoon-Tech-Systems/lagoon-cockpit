@@ -210,7 +210,7 @@ function IncidentsListContent() {
         <TouchableOpacity
           style={styles.incidentCard}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/incident-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/incident-detail?id=${item.id}`)}
         >
           {/* Severity stripe on left edge */}
           <View style={[styles.severityStripe, { backgroundColor: sevColor }]} />
@@ -353,7 +353,7 @@ function IncidentsListContent() {
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.8}
-        onPress={() => router.push('/manage/incident-create' as any)}
+        onPress={() => router.push('/manage/incident-create')}
       >
         <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />
       </TouchableOpacity>

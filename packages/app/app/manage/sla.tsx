@@ -168,7 +168,7 @@ function SlaListContent() {
         <TouchableOpacity
           style={styles.slaCard}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/sla-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/sla-detail?id=${item.id}`)}
         >
           <View style={styles.slaBody}>
             {/* Name + period badge */}
@@ -311,7 +311,7 @@ function SlaListContent() {
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.8}
-        onPress={() => router.push('/manage/sla-create' as any)}
+        onPress={() => router.push('/manage/sla-create')}
       >
         <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />
       </TouchableOpacity>

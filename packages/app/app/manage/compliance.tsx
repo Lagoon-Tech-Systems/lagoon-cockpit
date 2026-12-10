@@ -90,7 +90,7 @@ function ComplianceSettingsButton() {
   const router = useRouter();
   return (
     <TouchableOpacity
-      onPress={() => router.push('/manage/compliance-config' as any)}
+      onPress={() => router.push('/manage/compliance-config')}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
     >
       <Ionicons name="settings-outline" size={22} color={COLORS.blue} />
@@ -158,7 +158,7 @@ function ComplianceListContent() {
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/compliance-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/compliance-detail?id=${item.id}`)}
         >
           <View style={styles.cardBody}>
             {/* Event type + severity badge */}

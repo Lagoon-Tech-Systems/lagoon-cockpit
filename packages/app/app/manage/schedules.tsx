@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../../src/lib/api';
 import { useServerStore } from '../../src/stores/serverStore';
 import { COLORS, RADIUS, SPACING } from '../../src/theme/tokens';
+import { errorMessage } from '../../src/lib/errors';
 
 /* ---------- types ---------- */
 interface Schedule {
@@ -127,8 +128,8 @@ export default function SchedulesScreen() {
       if (ctrs.length > 0 && !selectedContainer) {
         setSelectedContainer(ctrs[0]);
       }
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     }
   }, []);
 
@@ -155,8 +156,8 @@ export default function SchedulesScreen() {
           s.id === schedule.id ? { ...s, enabled: newEnabled ? 1 : 0 } : s
         )
       );
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     }
   };
 
@@ -170,8 +171,8 @@ export default function SchedulesScreen() {
           try {
             await apiFetch(`/api/schedules/${schedule.id}`, { method: 'DELETE' });
             setSchedules((prev) => prev.filter((s) => s.id !== schedule.id));
-          } catch (e: any) {
-            Alert.alert('Error', e.message);
+          } catch (e) {
+            Alert.alert('Error', errorMessage(e));
           }
         },
       },
@@ -216,8 +217,8 @@ export default function SchedulesScreen() {
       setCustomCron('');
       setShowForm(false);
       await fetchData();
-    } catch (e: any) {
-      Alert.alert('Error', e.message);
+    } catch (e) {
+      Alert.alert('Error', errorMessage(e));
     } finally {
       setSaving(false);
     }

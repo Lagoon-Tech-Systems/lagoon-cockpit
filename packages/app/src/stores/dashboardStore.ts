@@ -21,6 +21,9 @@ export interface ContainerSummary {
   composeService: string | null;
   ports: Array<{ private: number; public?: number; type: string }>;
   networkMode: string[];
+  /** GET /api/containers does not send these today, so the card hides its resource bars. */
+  cpuPercent?: number;
+  memoryPercent?: number;
 }
 
 export interface StackSummary {
@@ -61,7 +64,7 @@ export interface Alert {
   message?: string;
 }
 
-interface OverviewData {
+export interface OverviewData {
   serverName: string;
   platform?: 'linux' | 'windows';
   system: SystemMetrics;

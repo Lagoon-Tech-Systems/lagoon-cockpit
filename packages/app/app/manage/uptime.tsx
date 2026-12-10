@@ -151,7 +151,7 @@ function UptimeListContent() {
         <TouchableOpacity
           style={[styles.monitorCard, isPaused && styles.monitorCardPaused]}
           activeOpacity={0.7}
-          onPress={() => router.push(`/manage/uptime-detail?id=${item.id}` as any)}
+          onPress={() => router.push(`/manage/uptime-detail?id=${item.id}`)}
         >
           {/* Status stripe */}
           <View style={[styles.statusStripe, { backgroundColor: statusColor }]} />
@@ -294,7 +294,7 @@ function UptimeListContent() {
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.8}
-        onPress={() => router.push('/manage/uptime-create' as any)}
+        onPress={() => router.push('/manage/uptime-create')}
       >
         <Ionicons name="add" size={28} color={COLORS.buttonPrimaryText} />
       </TouchableOpacity>

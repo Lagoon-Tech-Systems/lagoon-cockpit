@@ -227,7 +227,7 @@ function BrandingDetailContent() {
             <View style={styles.headerTopRow}>
               <Text style={styles.headerTitle}>{theme.name}</Text>
               <TouchableOpacity
-                onPress={() => router.push(`/manage/branding-create?id=${id}` as any)}
+                onPress={() => router.push(`/manage/branding-create?id=${id}`)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 <Ionicons name="create-outline" size={20} color={COLORS.blue} />
