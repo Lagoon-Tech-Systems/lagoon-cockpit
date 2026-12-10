@@ -114,17 +114,30 @@ export default function ContainerDetailScreen() {
   const [logSearch, setLogSearch] = useState('');
   const [logSearchResults, setLogSearchResults] = useState<LogMatch[] | null>(null);
 
+  const requestDetail = useCallback(
+    () => apiFetch<{ container: ContainerInspect; stats: ContainerStats | null }>(`/api/containers/${id}`),
+    [id],
+  );
+
+  const showDetail = useCallback((data: { container: ContainerInspect; stats: ContainerStats | null }) => {
+    setFetchError(null);
+    setDetail(data.container);
+    setStats(data.stats);
+  }, []);
+
+  const showFetchError = useCallback((err: unknown) => {
+    console.error('Failed to fetch container:', err);
+    setFetchError(sanitizeErrorMessage(err, 'Failed to load container'));
+  }, []);
+
   const fetchDetail = useCallback(async () => {
     try {
       setFetchError(null);
-      const data = await apiFetch<{ container: ContainerInspect; stats: ContainerStats | null }>(`/api/containers/${id}`);
-      setDetail(data.container);
-      setStats(data.stats);
+      showDetail(await requestDetail());
     } catch (err) {
-      console.error('Failed to fetch container:', err);
-      setFetchError(sanitizeErrorMessage(err, 'Failed to load container'));
+      showFetchError(err);
     }
-  }, [id]);
+  }, [requestDetail, showDetail, showFetchError]);
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -144,7 +157,22 @@ export default function ContainerDetailScreen() {
     }
   }, [id]);
 
-  useEffect(() => { fetchDetail(); }, [fetchDetail]);
+  // Load when the route names a container. An answer for a container the route
+  // no longer names is dropped, so a late answer cannot replace the right one.
+  useEffect(() => {
+    let current = true;
+    requestDetail().then(
+      (data) => {
+        if (current) showDetail(data);
+      },
+      (err) => {
+        if (current) showFetchError(err);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [requestDetail, showDetail, showFetchError]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

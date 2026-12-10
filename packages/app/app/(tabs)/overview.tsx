@@ -1,5 +1,5 @@
 import { View, Text, ScrollView, RefreshControl, TouchableOpacity, StyleSheet } from 'react-native';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useServerStore } from '../../src/stores/serverStore';
@@ -199,41 +199,65 @@ export default function OverviewScreen() {
   const platform = useDashboardStore((s) => s.platform);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const showError = useCallback((err: unknown) => {
+    console.error('[COCKPIT] Failed to fetch overview:', err);
+    setError(sanitizeErrorMessage(err, 'Failed to load dashboard'));
+  }, []);
+
+  // Shows the overview, then loads and shows the services (Windows) or the
+  // containers and stacks (Linux). `isCurrent` says whether answers are still wanted.
+  const showAll = useCallback(
+    async (overviewData: OverviewData, isCurrent: () => boolean) => {
+      setError(null);
+      setOverview(overviewData);
+      try {
+        if (overviewData.platform === 'windows') {
+          const servicesData = await apiFetch<{ services: WindowsService[] }>('/api/services');
+          if (isCurrent()) useDashboardStore.getState().setServices(servicesData.services);
+        } else {
+          const [containerData, stackData] = await Promise.all([
+            apiFetch<{ containers: ContainerSummary[] }>('/api/containers'),
+            apiFetch<{ stacks: StackSummary[] }>('/api/stacks'),
+          ]);
+          if (!isCurrent()) return;
+          setContainers(containerData.containers);
+          setStacks(stackData.stacks);
+        }
+      } catch (err) {
+        if (isCurrent()) showError(err);
+      }
+    },
+    [setOverview, setContainers, setStacks, showError],
+  );
 
   const fetchAll = useCallback(async () => {
     try {
       setError(null);
-
-      const overviewData = await apiFetch<OverviewData>('/api/overview');
-      setOverview(overviewData);
-
-      const detectedPlatform = overviewData.platform === 'windows' ? 'windows' : 'linux';
-
-      if (detectedPlatform === 'windows') {
-        const servicesData = await apiFetch<{ services: WindowsService[] }>('/api/services');
-        useDashboardStore.getState().setServices(servicesData.services);
-      } else {
-        const [containerData, stackData] = await Promise.all([
-          apiFetch<{ containers: ContainerSummary[] }>('/api/containers'),
-          apiFetch<{ stacks: StackSummary[] }>('/api/stacks'),
-        ]);
-        setContainers(containerData.containers);
-        setStacks(stackData.stacks);
-      }
+      await showAll(await apiFetch<OverviewData>('/api/overview'), () => true);
     } catch (err) {
-      console.error('[COCKPIT] Failed to fetch overview:', err);
-      setError(sanitizeErrorMessage(err, 'Failed to load dashboard'));
+      showError(err);
     }
-  }, [setOverview, setContainers, setStacks]);
+  }, [showAll, showError]);
 
+  // Load when the tab opens and every 30 seconds while it stays open. Answers that
+  // arrive after it closes are dropped.
   useEffect(() => {
-    fetchAll();
-    intervalRef.current = setInterval(fetchAll, 30000);
+    let current = true;
+    const isCurrent = () => current;
+    const load = () =>
+      apiFetch<OverviewData>('/api/overview').then(
+        (data) => (current ? showAll(data, isCurrent) : undefined),
+        (err) => {
+          if (current) showError(err);
+        },
+      );
+    load();
+    const interval = setInterval(load, 30000);
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      current = false;
+      clearInterval(interval);
     };
-  }, [fetchAll]);
+  }, [showAll, showError]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
