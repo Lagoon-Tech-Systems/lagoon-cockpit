@@ -226,7 +226,7 @@ function bootstrap() {
   const { securityHeaders, globalLimiter, strictCors, enhancedAudit, requestId, forceHttps } = require("./security");
 
   // Edition system
-  const { loadLicense } = require("./edition/license");
+  const { loadLicense, editionResponse } = require("./edition/license");
   const { loadExtensions } = require("./extensions");
 
   // Integration system
@@ -339,15 +339,7 @@ function bootstrap() {
   // ── Edition info endpoint ──────────────────────────────────
   const { requireAuth } = require("./auth/middleware");
   app.get("/api/edition", requireAuth, (_req, res) => {
-    res.json({
-      edition: edition.name,
-      features: edition.features || [],
-      limits: edition.limits || {},
-      org: edition.org || null,
-      expiresAt: edition.exp ? new Date(edition.exp * 1000).toISOString() : null,
-      graceMode: edition.graceMode || false,
-      extensions: (app.locals.extensions || []).map((e) => e.name),
-    });
+    res.json(editionResponse(edition, app.locals.extensions));
   });
 
   // ── Routes ────────────────────────────────────────────────

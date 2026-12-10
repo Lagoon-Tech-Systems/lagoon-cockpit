@@ -21,8 +21,8 @@ export interface EditionState {
   org: string | null;
   expiresAt: string | null;
   graceMode: boolean;
-  /** Not set by fetchEdition today, so always undefined. */
-  graceDaysLeft?: number;
+  /** Days left in the grace period of an expired license; null outside it. */
+  graceDaysLeft: number | null;
   extensions: string[];
   isLoaded: boolean;
   isLoading: boolean;
@@ -40,6 +40,7 @@ export const useLicenseStore = create<EditionState>((set, get) => ({
   org: null,
   expiresAt: null,
   graceMode: false,
+  graceDaysLeft: null,
   extensions: [],
   isLoaded: false,
   isLoading: false,
@@ -55,6 +56,7 @@ export const useLicenseStore = create<EditionState>((set, get) => ({
         org: string | null;
         expiresAt: string | null;
         graceMode: boolean;
+        graceDaysLeft: number | null;
         extensions: string[];
       }>("/api/edition");
 
@@ -65,6 +67,7 @@ export const useLicenseStore = create<EditionState>((set, get) => ({
         org: data.org,
         expiresAt: data.expiresAt,
         graceMode: data.graceMode,
+        graceDaysLeft: data.graceDaysLeft ?? null,
         extensions: data.extensions || [],
         isLoaded: true,
         isLoading: false,
