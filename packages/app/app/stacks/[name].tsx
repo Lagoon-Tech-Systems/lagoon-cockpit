@@ -20,18 +20,30 @@ export default function StackDetailScreen() {
   const [showAction, setShowAction] = useState<'start' | 'stop' | 'restart' | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
+  const requestStack = useCallback(() => apiFetch<StackSummary>(`/api/stacks/${name}`), [name]);
+
   const fetchStack = useCallback(async () => {
     try {
-      const data = await apiFetch<StackSummary>(`/api/stacks/${name}`);
-      setStack(data);
+      setStack(await requestStack());
     } catch (err) {
       console.error('Failed to fetch stack:', err);
     }
-  }, [name]);
+  }, [requestStack]);
 
+  // Load when the route names a stack. An answer for a stack the route no
+  // longer names is dropped, so a late answer cannot replace the right one.
   useEffect(() => {
-    fetchStack();
-  }, [fetchStack]);
+    let current = true;
+    requestStack().then(
+      (data) => {
+        if (current) setStack(data);
+      },
+      (err) => console.error('Failed to fetch stack:', err),
+    );
+    return () => {
+      current = false;
+    };
+  }, [requestStack]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

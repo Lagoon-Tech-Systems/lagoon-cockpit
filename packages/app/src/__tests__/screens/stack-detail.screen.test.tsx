@@ -92,3 +92,19 @@ it('opens a container from the list', async () => {
   await act(async () => fireEvent.press(await screen.findByText('web-app')));
   expect(mockPush).toHaveBeenCalledWith('/containers/c1');
 });
+
+it('keeps the stack the route names when an earlier answer arrives late', async () => {
+  let answerWeb: (s: StackSummary) => void = () => {};
+  mockApiFetch
+    .mockReturnValueOnce(new Promise<StackSummary>((resolve) => (answerWeb = resolve)))
+    .mockResolvedValueOnce(stack('db', 2));
+  const view = await render(<StackDetailScreen />);
+
+  mockName = 'db';
+  await view.rerender(<StackDetailScreen />);
+  expect(await screen.findByText('2 containers | 2 running')).toBeTruthy();
+
+  await act(async () => answerWeb(stack('web', 1)));
+  expect(screen.queryByText('2 containers | 1 running')).toBeNull();
+  expect(screen.getByText('2 containers | 2 running')).toBeTruthy();
+});

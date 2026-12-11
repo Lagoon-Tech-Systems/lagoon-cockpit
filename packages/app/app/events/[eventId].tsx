@@ -111,21 +111,48 @@ export default function EventDetailScreen() {
   const [topConsumers, setTopConsumers] = useState<TopConsumerRow[] | null>(null);
   const [expanded, setExpanded] = useState(false);
 
+  const requestEvent = useCallback(
+    () => apiFetch<{ event: AlertEvent }>(`/api/alerts/events/${eventId}`),
+    [eventId],
+  );
+
+  // The Retry button.
   const fetchEvent = useCallback(async () => {
     if (!eventId) return;
     setLoading(true);
     setEventError(null);
     try {
-      const data = await apiFetch<{ event: AlertEvent }>(`/api/alerts/events/${eventId}`);
+      const data = await requestEvent();
       setEvent(data.event);
     } catch (err) {
       setEventError(sanitizeErrorMessage(err, 'Failed to load alert'));
     } finally {
       setLoading(false);
     }
-  }, [eventId]);
+  }, [eventId, requestEvent]);
 
-  useEffect(() => { fetchEvent(); }, [fetchEvent]);
+  // Load when the route names an event. An answer for an event the route no
+  // longer names is dropped, so a late answer cannot replace the right one.
+  useEffect(() => {
+    if (!eventId) return;
+    let current = true;
+    requestEvent().then(
+      (data) => {
+        if (!current) return;
+        setEvent(data.event);
+        setEventError(null);
+        setLoading(false);
+      },
+      (err) => {
+        if (!current) return;
+        setEventError(sanitizeErrorMessage(err, 'Failed to load alert'));
+        setLoading(false);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [eventId, requestEvent]);
 
   // Trend chart — a ±30min window centered on the trip time, once the event is known.
   useEffect(() => {

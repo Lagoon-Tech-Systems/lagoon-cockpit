@@ -57,19 +57,40 @@ function WindowsServicesView() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const showServices = useCallback((data: { services: WindowsService[] }) => {
+    useDashboardStore.getState().setServices(data.services);
+    setIsLoaded(true);
+  }, []);
+
+  const showServicesError = useCallback((err: unknown) => {
+    console.error('Failed to fetch services:', err);
+    setError(sanitizeErrorMessage(err, 'Failed to load services'));
+  }, []);
+
   const fetchServices = useCallback(async () => {
     try {
       setError(null);
-      const data = await apiFetch<{ services: WindowsService[] }>('/api/services');
-      useDashboardStore.getState().setServices(data.services);
-      setIsLoaded(true);
+      showServices(await apiFetch<{ services: WindowsService[] }>('/api/services'));
     } catch (err) {
-      console.error('Failed to fetch services:', err);
-      setError(sanitizeErrorMessage(err, 'Failed to load services'));
+      showServicesError(err);
     }
-  }, []);
+  }, [showServices, showServicesError]);
 
-  useEffect(() => { fetchServices(); }, [fetchServices]);
+  // Load once when the view opens; an answer that arrives after it closes is dropped.
+  useEffect(() => {
+    let current = true;
+    apiFetch<{ services: WindowsService[] }>('/api/services').then(
+      (data) => {
+        if (current) showServices(data);
+      },
+      (err) => {
+        if (current) showServicesError(err);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [showServices, showServicesError]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -354,19 +375,43 @@ function LinuxContainersView() {
   const [bulkLoading, setBulkLoading] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const showContainers = useCallback(
+    (data: { containers: ContainerSummary[] }) => {
+      setContainers(data.containers);
+      setIsLoaded(true);
+    },
+    [setContainers],
+  );
+
+  const showContainersError = useCallback((err: unknown) => {
+    console.error('Failed to fetch containers:', err);
+    setError(sanitizeErrorMessage(err, 'Failed to load containers'));
+  }, []);
+
   const fetchContainers = useCallback(async () => {
     try {
       setError(null);
-      const data = await apiFetch<{ containers: ContainerSummary[] }>('/api/containers');
-      setContainers(data.containers);
-      setIsLoaded(true);
+      showContainers(await apiFetch<{ containers: ContainerSummary[] }>('/api/containers'));
     } catch (err) {
-      console.error('Failed to fetch containers:', err);
-      setError(sanitizeErrorMessage(err, 'Failed to load containers'));
+      showContainersError(err);
     }
-  }, [setContainers]);
+  }, [showContainers, showContainersError]);
 
-  useEffect(() => { fetchContainers(); }, [fetchContainers]);
+  // Load once when the view opens; an answer that arrives after it closes is dropped.
+  useEffect(() => {
+    let current = true;
+    apiFetch<{ containers: ContainerSummary[] }>('/api/containers').then(
+      (data) => {
+        if (current) showContainers(data);
+      },
+      (err) => {
+        if (current) showContainersError(err);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [showContainers, showContainersError]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

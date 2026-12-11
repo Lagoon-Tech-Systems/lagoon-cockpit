@@ -36,22 +36,40 @@ export default function StatusScreen() {
   const [certs, setCerts] = useState<SSLCert[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchAll = useCallback(async () => {
-    try {
-      const [epData, sslData] = await Promise.all([
+  const requestAll = useCallback(
+    () =>
+      Promise.all([
         apiFetch<{ endpoints: Endpoint[] }>('/api/endpoints'),
         apiFetch<{ certificates: SSLCert[] }>('/api/ssl'),
-      ]);
+      ]),
+    [],
+  );
+
+  const fetchAll = useCallback(async () => {
+    try {
+      const [epData, sslData] = await requestAll();
       setEndpoints(epData.endpoints);
       setCerts(sslData.certificates);
     } catch (err) {
       console.error('Failed to fetch status:', err);
     }
-  }, []);
+  }, [requestAll]);
 
+  // Load once when the tab opens; an answer that arrives after it closes is dropped.
   useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+    let current = true;
+    requestAll().then(
+      ([epData, sslData]) => {
+        if (!current) return;
+        setEndpoints(epData.endpoints);
+        setCerts(sslData.certificates);
+      },
+      (err) => console.error('Failed to fetch status:', err),
+    );
+    return () => {
+      current = false;
+    };
+  }, [requestAll]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
