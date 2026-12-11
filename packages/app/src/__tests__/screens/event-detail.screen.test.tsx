@@ -74,3 +74,33 @@ it('keeps the event the route names when an earlier answer arrives late', async 
   expect(screen.queryByText('High CPU: cpu_percent 95')).toBeNull();
   expect(screen.getByText('High memory: cpu_percent 95')).toBeTruthy();
 });
+
+it('hides the previous alert while the next one the route names loads', async () => {
+  let answerSecond: (e: ReturnType<typeof event>) => void = () => {};
+  eventAnswers['/api/alerts/events/1'] = Promise.resolve(event(1, 'High CPU'));
+  eventAnswers['/api/alerts/events/2'] = new Promise((resolve) => (answerSecond = resolve));
+  const view = await render(<EventDetailScreen />);
+  expect(await screen.findByText('High CPU: cpu_percent 95')).toBeTruthy();
+
+  mockEventId = '2';
+  await view.rerender(<EventDetailScreen />);
+  expect(screen.queryByText('High CPU: cpu_percent 95')).toBeNull();
+
+  await act(async () => answerSecond(event(2, 'High memory')));
+  expect(screen.getByText('High memory: cpu_percent 95')).toBeTruthy();
+});
+
+it("hides the previous alert's error while the next one the route names loads", async () => {
+  let answerSecond: (e: ReturnType<typeof event>) => void = () => {};
+  eventAnswers['/api/alerts/events/1'] = Promise.reject(new Error('Event not found'));
+  eventAnswers['/api/alerts/events/2'] = new Promise((resolve) => (answerSecond = resolve));
+  const view = await render(<EventDetailScreen />);
+  expect(await screen.findByText('Event not found')).toBeTruthy();
+
+  mockEventId = '2';
+  await view.rerender(<EventDetailScreen />);
+  expect(screen.queryByText('Event not found')).toBeNull();
+
+  await act(async () => answerSecond(event(2, 'High memory')));
+  expect(screen.getByText('High memory: cpu_percent 95')).toBeTruthy();
+});

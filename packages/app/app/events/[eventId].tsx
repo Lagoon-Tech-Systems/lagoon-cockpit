@@ -101,9 +101,15 @@ export default function EventDetailScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const colors = useColors();
 
-  const [event, setEvent] = useState<AlertEvent | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [eventError, setEventError] = useState<string | null>(null);
+  // The last answer, with the event it answers. The screen shows it only while the
+  // route names that event, so the previous alert never shows under the next one.
+  const [loaded, setLoaded] = useState<
+    { eventId: string; event: AlertEvent | null; error: string | null } | null
+  >(null);
+  const shown = loaded && loaded.eventId === eventId ? loaded : null;
+  const event = shown?.event ?? null;
+  const eventError = shown?.error ?? null;
+  const loading = shown === null;
 
   const [buckets, setBuckets] = useState<TrendBucket[]>([]);
   const [chartLoading, setChartLoading] = useState(false);
@@ -116,20 +122,26 @@ export default function EventDetailScreen() {
     [eventId],
   );
 
+  const showEvent = useCallback(
+    (id: string, data: { event: AlertEvent }) => setLoaded({ eventId: id, event: data.event, error: null }),
+    [],
+  );
+  const showEventError = useCallback(
+    (id: string, err: unknown) =>
+      setLoaded({ eventId: id, event: null, error: sanitizeErrorMessage(err, 'Failed to load alert') }),
+    [],
+  );
+
   // The Retry button.
   const fetchEvent = useCallback(async () => {
     if (!eventId) return;
-    setLoading(true);
-    setEventError(null);
+    setLoaded(null);
     try {
-      const data = await requestEvent();
-      setEvent(data.event);
+      showEvent(eventId, await requestEvent());
     } catch (err) {
-      setEventError(sanitizeErrorMessage(err, 'Failed to load alert'));
-    } finally {
-      setLoading(false);
+      showEventError(eventId, err);
     }
-  }, [eventId, requestEvent]);
+  }, [eventId, requestEvent, showEvent, showEventError]);
 
   // Load when the route names an event. An answer for an event the route no
   // longer names is dropped, so a late answer cannot replace the right one.
@@ -138,21 +150,16 @@ export default function EventDetailScreen() {
     let current = true;
     requestEvent().then(
       (data) => {
-        if (!current) return;
-        setEvent(data.event);
-        setEventError(null);
-        setLoading(false);
+        if (current) showEvent(eventId, data);
       },
       (err) => {
-        if (!current) return;
-        setEventError(sanitizeErrorMessage(err, 'Failed to load alert'));
-        setLoading(false);
+        if (current) showEventError(eventId, err);
       },
     );
     return () => {
       current = false;
     };
-  }, [eventId, requestEvent]);
+  }, [eventId, requestEvent, showEvent, showEventError]);
 
   // Trend chart — a ±30min window centered on the trip time, once the event is known.
   useEffect(() => {
