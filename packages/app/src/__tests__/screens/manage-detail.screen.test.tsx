@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import BrandingDetailScreen from '../../../app/manage/branding-detail';
 import ComplianceDetailScreen from '../../../app/manage/compliance-detail';
@@ -11,6 +11,7 @@ import SlaDetailScreen from '../../../app/manage/sla-detail';
 import SsoDetailScreen from '../../../app/manage/sso-detail';
 import StatusPageDetailScreen from '../../../app/manage/status-page-detail';
 import UptimeDetailScreen from '../../../app/manage/uptime-detail';
+import { useLicenseStore } from '../../edition/LicenseStore';
 
 const mockApiFetch = jest.fn();
 jest.mock('../../lib/api', () => ({ apiFetch: (...a: unknown[]) => mockApiFetch(...a) }));
@@ -25,10 +26,20 @@ jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
 }));
 
-// Every screen here is a paid feature; the gate itself has its own tests.
-jest.mock('../../edition/FeatureGate', () => ({
-  FeatureGate: ({ children }: { children: ReactNode }) => children,
-}));
+// Every screen here is a paid feature. The license store grants the features
+// they gate on, so the screens pass their real FeatureGate.
+const FEATURES = [
+  'compliance_logging',
+  'custom_roles',
+  'incidents',
+  'ip_allowlist',
+  'mtls',
+  'sla',
+  'sso_saml',
+  'status_pages',
+  'uptime_monitoring',
+  'white_label',
+];
 
 const ENT = '/api/ext/cockpit-enterprise';
 const PRO = '/api/ext/cockpit-pro';
@@ -231,6 +242,7 @@ async function waitToShow(word: string) {
 }
 
 beforeEach(() => {
+  useLicenseStore.setState({ edition: 'enterprise', features: FEATURES, isLoaded: true });
   mockId = '1';
   pending = {};
   mockApiFetch.mockReset();
