@@ -11,7 +11,7 @@
   "scripts": {
     "lint": "eslint packages/api/src packages/cli/src",
     "lint:fix": "eslint --fix packages/api/src packages/cli/src",
-    "lint:app": "eslint packages/app/app packages/app/src --max-warnings 87",
+    "lint:app": "eslint packages/app/app packages/app/src --max-warnings 76",
     "format:check": "prettier --check \"packages/api/src/**/*.js\" \"packages/cli/src/**/*.js\"",
     "format": "prettier --write \"packages/api/src/**/*.js\" \"packages/cli/src/**/*.js\"",
     "test": "npm test --workspaces --if-present",

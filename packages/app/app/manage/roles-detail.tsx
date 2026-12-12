@@ -17,6 +17,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -80,37 +81,29 @@ function RolesDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [role, setRole] = useState<CustomRole | null>(null);
-  const [users, setUsers] = useState<RoleUser[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [assignEmail, setAssignEmail] = useState('');
   const [assigning, setAssigning] = useState(false);
 
-  const fetchAll = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const [roleRes, usersRes] = await Promise.all([
+  const requestAll = useCallback(
+    () =>
+      Promise.all([
         apiFetch<CustomRole>(`${ENT_API}/roles/${id}`),
         apiFetch<RoleUsersResponse>(`${ENT_API}/roles/${id}/users`),
-      ]);
-      setRole(roleRes);
-      setUsers(usersRes.users ?? []);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load role details');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+      ]).then(([roleRes, usersRes]) => ({
+        role: roleRes,
+        users: usersRes.users ?? [],
+      })),
+    [id],
+  );
+  const { data, loading, error, reload: fetchAll } = useRouteLoad(
+    id,
+    requestAll,
+    'Failed to load role details',
+  );
+  const role = data?.role ?? null;
+  const users = data?.users ?? [];
 
   const onRefresh = async () => {
     setRefreshing(true);

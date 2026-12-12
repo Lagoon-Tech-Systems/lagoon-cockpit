@@ -42,32 +42,49 @@ function IpAllowlistEditContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [loading, setLoading] = useState(true);
   const [label, setLabel] = useState('');
   const [description, setDescription] = useState('');
   const [enabled, setEnabled] = useState(true);
   const [cidr, setCidr] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // The rule the form was filled from. Until it is the rule the route names, the
+  // screen shows the spinner, so Save never sends one rule's values to another.
+  const [filledFrom, setFilledFrom] = useState<string | null>(null);
+  const loading = filledFrom !== id;
 
-  const fetchRule = useCallback(async () => {
-    if (!id) return;
-    try {
-      const res = await apiFetch<IpRule>(`${ENT_API}/ip-allowlist/rules/${id}`);
-      setCidr(res.cidr);
-      setLabel(res.label ?? '');
-      setDescription(res.description ?? '');
-      setEnabled(res.enabled);
-    } catch (err: unknown) {
+  const fillForm = useCallback((ruleId: string, res: IpRule) => {
+    setCidr(res.cidr);
+    setLabel(res.label ?? '');
+    setDescription(res.description ?? '');
+    setEnabled(res.enabled);
+    setFilledFrom(ruleId);
+  }, []);
+
+  const showLoadError = useCallback(
+    (err: unknown) => {
       const message = sanitizeErrorMessage(err, 'Failed to load rule');
       Alert.alert('Error', message, [{ text: 'OK', onPress: () => router.back() }]);
-    } finally {
-      setLoading(false);
-    }
-  }, [id, router]);
+    },
+    [router],
+  );
 
+  // Load the rule the route names. An answer for a rule the route no longer
+  // names is dropped, so it cannot fill the form.
   useEffect(() => {
-    fetchRule();
-  }, [fetchRule]);
+    if (!id) return;
+    let current = true;
+    apiFetch<IpRule>(`${ENT_API}/ip-allowlist/rules/${id}`).then(
+      (res) => {
+        if (current) fillForm(id, res);
+      },
+      (err: unknown) => {
+        if (current) showLoadError(err);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [id, fillForm, showLoadError]);
 
   const handleSubmit = async () => {
     if (!id) return;

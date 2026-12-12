@@ -18,6 +18,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -83,31 +84,17 @@ function MtlsDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [agent, setAgent] = useState<MtlsAgent | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchAgent = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<MtlsAgent>(`${ENT_API}/mtls/agents/${id}`);
-      setAgent(res);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load agent');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchAgent();
-  }, [fetchAgent]);
+  const requestAgent = useCallback(() => apiFetch<MtlsAgent>(`${ENT_API}/mtls/agents/${id}`), [id]);
+  const {
+    data: agent,
+    loading,
+    error,
+    reload: fetchAgent,
+  } = useRouteLoad(id, requestAgent, 'Failed to load agent');
 
   const onRefresh = async () => {
     setRefreshing(true);

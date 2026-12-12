@@ -15,7 +15,7 @@ import { apiFetch } from '../../src/lib/api';
 import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
-import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -88,29 +88,15 @@ function ComplianceDetailContent() {
   const _router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [log, setLog] = useState<ComplianceLogDetail | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const fetchLog = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<ComplianceLogDetail>(`${ENT_API}/compliance/logs/${id}`);
-      setLog(res);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load log entry');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchLog();
-  }, [fetchLog]);
+  const requestLog = useCallback(() => apiFetch<ComplianceLogDetail>(`${ENT_API}/compliance/logs/${id}`), [id]);
+  const {
+    data: log,
+    loading,
+    error,
+    reload: fetchLog,
+  } = useRouteLoad(id, requestLog, 'Failed to load log entry');
 
   const onRefresh = async () => {
     setRefreshing(true);
