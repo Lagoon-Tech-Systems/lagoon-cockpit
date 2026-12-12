@@ -18,6 +18,7 @@ import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -96,33 +97,19 @@ function FadeSlideIn({ delay, children }: { delay: number; children: React.React
 function StatusPageDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [page, setPage] = useState<StatusPage | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [addingComponent, setAddingComponent] = useState(false);
   const [newComponentName, setNewComponentName] = useState('');
   const [savingComponent, setSavingComponent] = useState(false);
   const [deletingPage, setDeletingPage] = useState(false);
 
-  const fetchPage = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<StatusPage>(`${PRO_API}/status-pages/${id}`);
-      setPage(res);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load status page');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchPage();
-  }, [fetchPage]);
+  const requestPage = useCallback(() => apiFetch<StatusPage>(`${PRO_API}/status-pages/${id}`), [id]);
+  const {
+    data: page,
+    loading,
+    error,
+    reload: fetchPage,
+  } = useRouteLoad(id, requestPage, 'Failed to load status page');
 
   const onRefresh = async () => {
     setRefreshing(true);

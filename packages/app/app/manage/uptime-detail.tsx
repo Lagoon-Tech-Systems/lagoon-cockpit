@@ -17,6 +17,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -152,40 +153,32 @@ function UptimeDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [monitor, setMonitor] = useState<MonitorDetail | null>(null);
-  const [stats, setStats] = useState<UptimeStats | null>(null);
-  const [checks, setChecks] = useState<Check[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [togglingPause, setTogglingPause] = useState(false);
   const [runningCheck, setRunningCheck] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchAll = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const [monitorRes, statsRes, checksRes] = await Promise.all([
+  const requestAll = useCallback(
+    () =>
+      Promise.all([
         apiFetch<MonitorDetail>(`${PRO_API}/uptime/monitors/${id}`),
         apiFetch<UptimeStats>(`${PRO_API}/uptime/monitors/${id}/stats`),
         apiFetch<{ checks: Check[] }>(`${PRO_API}/uptime/monitors/${id}/checks?limit=20`),
-      ]);
-      setMonitor(monitorRes);
-      setStats(statsRes);
-      setChecks(checksRes.checks ?? []);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load monitor');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+      ]).then(([monitorRes, statsRes, checksRes]) => ({
+        monitor: monitorRes,
+        stats: statsRes,
+        checks: checksRes.checks ?? [],
+      })),
+    [id],
+  );
+  const { data, loading, error, reload: fetchAll } = useRouteLoad(
+    id,
+    requestAll,
+    'Failed to load monitor',
+  );
+  const monitor = data?.monitor ?? null;
+  const stats = data?.stats ?? null;
+  const checks = data?.checks ?? [];
 
   const onRefresh = async () => {
     setRefreshing(true);

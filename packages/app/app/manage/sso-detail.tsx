@@ -18,6 +18,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -99,39 +100,31 @@ function SsoDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [provider, setProvider] = useState<SsoProvider | null>(null);
-  const [sessions, setSessions] = useState<SsoSession[]>([]);
-  const [metadataUrl, setMetadataUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchAll = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const [provRes, sessRes, metaRes] = await Promise.all([
+  const requestAll = useCallback(
+    () =>
+      Promise.all([
         apiFetch<SsoProvider>(`${ENT_API}/sso/providers/${id}`),
         apiFetch<SessionsResponse>(`${ENT_API}/sso/sessions`),
         apiFetch<MetadataResponse>(`${ENT_API}/sso/metadata`).catch(() => null),
-      ]);
-      setProvider(provRes);
-      setSessions(sessRes.sessions ?? []);
-      if (metaRes) setMetadataUrl(metaRes.metadata_url);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load SSO provider');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+      ]).then(([provRes, sessRes, metaRes]) => ({
+        provider: provRes,
+        sessions: sessRes.sessions ?? [],
+        metadataUrl: metaRes ? metaRes.metadata_url : null,
+      })),
+    [id],
+  );
+  const { data, loading, error, reload: fetchAll } = useRouteLoad(
+    id,
+    requestAll,
+    'Failed to load SSO provider',
+  );
+  const provider = data?.provider ?? null;
+  const sessions = data?.sessions ?? [];
+  const metadataUrl = data?.metadataUrl ?? null;
 
   const onRefresh = async () => {
     setRefreshing(true);

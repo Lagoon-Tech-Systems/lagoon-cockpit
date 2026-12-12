@@ -17,6 +17,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -75,31 +76,17 @@ function IpAllowlistDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [rule, setRule] = useState<IpRule | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchRule = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<IpRule>(`${ENT_API}/ip-allowlist/rules/${id}`);
-      setRule(res);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load IP rule');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchRule();
-  }, [fetchRule]);
+  const requestRule = useCallback(() => apiFetch<IpRule>(`${ENT_API}/ip-allowlist/rules/${id}`), [id]);
+  const {
+    data: rule,
+    loading,
+    error,
+    reload: fetchRule,
+  } = useRouteLoad(id, requestRule, 'Failed to load IP rule');
 
   const onRefresh = async () => {
     setRefreshing(true);

@@ -23,6 +23,7 @@ import { COLORS, RADIUS, SPACING, FONT, SHADOW } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -255,10 +256,7 @@ function IncidentDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [incident, setIncident] = useState<IncidentDetail | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // Status update modal
   const [statusModalVisible, setStatusModalVisible] = useState(false);
@@ -273,24 +271,13 @@ function IncidentDetailContent() {
   // Delete
   const [deleting, setDeleting] = useState(false);
 
-  const fetchIncident = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<IncidentDetail>(`${PRO_API}/incidents/${id}`);
-      setIncident(res);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load incident');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchIncident();
-  }, [fetchIncident]);
+  const requestIncident = useCallback(() => apiFetch<IncidentDetail>(`${PRO_API}/incidents/${id}`), [id]);
+  const {
+    data: incident,
+    loading,
+    error,
+    reload: fetchIncident,
+  } = useRouteLoad(id, requestIncident, 'Failed to load incident');
 
   const onRefresh = async () => {
     setRefreshing(true);

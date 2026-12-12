@@ -17,6 +17,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -79,31 +80,17 @@ function BrandingDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [theme, setTheme] = useState<BrandingTheme | null>(null);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [activating, setActivating] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchTheme = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const res = await apiFetch<BrandingTheme>(`${ENT_API}/branding/${id}`);
-      setTheme(res);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load theme');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchTheme();
-  }, [fetchTheme]);
+  const requestTheme = useCallback(() => apiFetch<BrandingTheme>(`${ENT_API}/branding/${id}`), [id]);
+  const {
+    data: theme,
+    loading,
+    error,
+    reload: fetchTheme,
+  } = useRouteLoad(id, requestTheme, 'Failed to load theme');
 
   const onRefresh = async () => {
     setRefreshing(true);

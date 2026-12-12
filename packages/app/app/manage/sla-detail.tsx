@@ -17,6 +17,7 @@ import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
 import { sanitizeErrorMessage } from '../../src/lib/errors';
+import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 /* ---------- Types ---------- */
 
@@ -137,39 +138,31 @@ function SlaDetailContent() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [definition, setDefinition] = useState<SlaDefinition | null>(null);
-  const [budget, setBudget] = useState<ErrorBudget | null>(null);
-  const [breaches, setBreaches] = useState<Breach[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [recalculating, setRecalculating] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchAll = useCallback(async (showLoading = true) => {
-    if (!id) return;
-    if (showLoading) setLoading(true);
-    setError(null);
-    try {
-      const [defRes, budgetRes, breachRes] = await Promise.all([
+  const requestAll = useCallback(
+    () =>
+      Promise.all([
         apiFetch<SlaDefinition>(`${PRO_API}/sla/definitions/${id}`),
         apiFetch<ErrorBudget>(`${PRO_API}/sla/definitions/${id}/budget`),
         apiFetch<BreachesResponse>(`${PRO_API}/sla/definitions/${id}/breaches`),
-      ]);
-      setDefinition(defRes);
-      setBudget(budgetRes);
-      setBreaches(breachRes.breaches ?? []);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to load SLA details');
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+      ]).then(([defRes, budgetRes, breachRes]) => ({
+        definition: defRes,
+        budget: budgetRes,
+        breaches: breachRes.breaches ?? [],
+      })),
+    [id],
+  );
+  const { data, loading, error, reload: fetchAll } = useRouteLoad(
+    id,
+    requestAll,
+    'Failed to load SLA details',
+  );
+  const definition = data?.definition ?? null;
+  const budget = data?.budget ?? null;
+  const breaches = data?.breaches ?? [];
 
   const onRefresh = async () => {
     setRefreshing(true);
