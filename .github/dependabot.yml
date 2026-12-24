@@ -50,6 +50,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    # One PR a week for the small updates, so the merge queue has little to line up.
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "pip"
     directory: "/packages/windows-agent"
@@ -62,3 +66,7 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
+    # A person merges these (CI workflow changes); one PR a week instead of one per action.
+    groups:
+      actions:
+        update-types: ["minor", "patch"]
