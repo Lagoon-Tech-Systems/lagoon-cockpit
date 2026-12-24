@@ -73,9 +73,12 @@ jobs:
           esac
 
           # fetch-metadata reads only the first commit; every commit must be
-          # Dependabot's own, signed by GitHub.
+          # Dependabot's own and committed by GitHub (web-flow), so a commit
+          # signed with someone's own key under Dependabot's name is refused.
+          # Anyone who can push here can merge by hand anyway (no review is
+          # required), so this guards against mistakes, not against them.
           others=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" \
-            --jq '.[] | select(.author.login != "dependabot[bot]" or .commit.verification.verified != true) | .sha')
+            --jq '.[] | select(.author.login != "dependabot[bot]" or .committer.login != "web-flow" or .commit.verification.verified != true) | .sha')
           if [ -n "$others" ]; then echo "A person merges this: commits not from Dependabot: $others"; exit 0; fi
 
           files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" \
