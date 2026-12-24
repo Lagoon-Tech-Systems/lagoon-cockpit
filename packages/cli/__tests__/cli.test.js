@@ -67,8 +67,8 @@ const readConfig = () => JSON.parse(fs.readFileSync(configPath(), "utf8"));
 
 function connected(extra = {}) {
   const config = {
-    servers: [{ name: "test-host", url: base, token: "access-1", refreshToken: "refresh-1", role: "admin" }],
-    active: "test-host",
+    servers: [{ name: "test-server", url: base, token: "access-1", refreshToken: "refresh-1", role: "admin" }],
+    active: "test-server",
     ...extra,
   };
   fs.writeFileSync(configPath(), JSON.stringify(config));
@@ -121,19 +121,19 @@ test("a command that needs a server says how to connect when none is configured"
 
 test("connect sends the API key and keeps the tokens in a file only the user can read", async () => {
   answer = () => ({
-    body: { accessToken: "access-1", refreshToken: "refresh-1", role: "admin", serverName: "test-host" },
+    body: { accessToken: "access-1", refreshToken: "refresh-1", role: "admin", serverName: "test-server" },
   });
 
   const { code, stdout } = await run("connect", `${base}/`, "the-key");
 
   assert.equal(code, 0);
-  assert.match(stdout, /Connected to test-host \(admin\)/);
+  assert.match(stdout, /Connected to test-server \(admin\)/);
   assert.deepEqual(requests, [
     { method: "POST", url: "/auth/token", authorization: undefined, body: { apiKey: "the-key" } },
   ]);
   assert.deepEqual(readConfig(), {
-    servers: [{ name: "test-host", url: base, token: "access-1", refreshToken: "refresh-1", role: "admin" }],
-    active: "test-host",
+    servers: [{ name: "test-server", url: base, token: "access-1", refreshToken: "refresh-1", role: "admin" }],
+    active: "test-server",
   });
   if (process.platform !== "win32") {
     assert.equal(fs.statSync(configPath()).mode & 0o777, 0o600);
@@ -224,7 +224,7 @@ test("when the access token has expired it refreshes, stores the new tokens and 
 test("use switches the active server, and an unknown name changes nothing", async () => {
   connected({
     servers: [
-      { name: "test-host", url: base, token: "access-1", refreshToken: "refresh-1", role: "admin" },
+      { name: "test-server", url: base, token: "access-1", refreshToken: "refresh-1", role: "admin" },
       { name: "second", url: base, token: "access-9", refreshToken: "refresh-9", role: "viewer" },
     ],
   });

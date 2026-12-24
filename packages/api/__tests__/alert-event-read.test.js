@@ -111,7 +111,7 @@ beforeAll(async () => {
 });
 
 describe("GET /api/alerts/events/:id", () => {
-  test("returns 200 with the event for an authed user", async () => {
+  test("returns 200 with the alert for an authed user", async () => {
     const res = await request(app)
       .get("/api/alerts/events/1")
       .set("Authorization", `Bearer ${accessToken}`);

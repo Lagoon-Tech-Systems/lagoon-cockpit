@@ -201,7 +201,7 @@ export default function OverviewScreen() {
   const [error, setError] = useState<string | null>(null);
   const showError = useCallback((err: unknown) => {
     console.error('[COCKPIT] Failed to fetch overview:', err);
-    setError(sanitizeErrorMessage(err, 'Failed to load dashboard'));
+    setError(sanitizeErrorMessage(err, 'Failed to load overview'));
   }, []);
 
   // Shows the overview, then loads and shows the services (Windows) or the

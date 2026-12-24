@@ -28,7 +28,7 @@ const overviewData: OverviewData = {
   serverName: 'test-server',
   platform: 'linux',
   system: {
-    hostname: 'test-host',
+    hostname: 'test-server',
     cpuPercent: 12,
     cpuCount: 4,
     memory: { total: 8e9, used: 4e9, free: 4e9, percent: 50 },
