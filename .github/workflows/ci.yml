@@ -5,6 +5,8 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # The merge queue tests each queued PR against the latest main before it merges.
+  merge_group:
 
 permissions:
   contents: read
@@ -46,6 +48,10 @@ jobs:
           fetch-depth: 0
       - uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
         with:
+          # The action picks commits for push and pull_request only; in the merge
+          # queue it would scan the whole history, so name the queued commits.
+          base: ${{ github.event.merge_group.base_sha }}
+          head: ${{ github.event.merge_group.head_sha }}
           extra_args: --only-verified
 
   dependency-audit:
