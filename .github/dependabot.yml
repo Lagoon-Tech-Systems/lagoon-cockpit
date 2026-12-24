@@ -78,6 +78,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
+    # An action release also waits 7 days: the auto-merge workflow runs the
+    # bumped action of a Dependabot PR before a person reads it.
+    cooldown:
+      default-days: 7
     # A person merges these (CI workflow changes); one PR a week instead of one per action.
     groups:
       actions:
