@@ -4,7 +4,8 @@ name: Dependabot auto-merge
 # queue then tests each one against the latest main and merges it once every
 # required check passes. A person still merges:
 #   - major versions, which broke the build here before (helmet 9, better-sqlite3 13);
-#   - anything under .github/, because a bot never merges a CI workflow change.
+#   - anything under .github/, because a bot never merges a CI workflow change;
+#   - a Dependabot PR that someone else has pushed to.
 #
 # pull_request_target gives the token write access for a Dependabot PR. It is
 # safe here only because this workflow never checks out or runs the PR's code.
@@ -25,17 +26,32 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      - name: Turn on auto-merge for a patch or minor update outside .github/
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+      - name: Turn auto-merge on or off
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
-          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')
-          if grep -q '^\.github/' <<<"$files"; then
-            echo "Changes .github/, so a person merges it."
+          reason=""
+          case "$UPDATE_TYPE" in
+            version-update:semver-patch|version-update:semver-minor) ;;
+            *) reason="update type is '$UPDATE_TYPE'" ;;
+          esac
+          # fetch-metadata reads only the first commit, so a later push by
+          # someone else is caught here.
+          [ "$ACTOR" = "dependabot[bot]" ] || reason="last change by $ACTOR"
+          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -q '^\.github/' <<<"$files"; then reason="changes .github/"; fi
+
+          if [ -z "$reason" ]; then
+            gh pr merge --auto --squash "$PR_URL"
             exit 0
           fi
-          gh pr merge --auto --squash "$PR_URL"
+          echo "A person merges this: $reason."
+          # A PR that qualified earlier may still carry auto-merge from that push.
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
