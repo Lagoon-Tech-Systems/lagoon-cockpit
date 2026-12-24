@@ -20,7 +20,8 @@ name: Dependabot auto-merge
 on: pull_request_target
 
 # GITHUB_TOKEN only turns auto-merge off; turning it on uses the App token.
-# Changing auto-merge needs write access, contents included.
+# contents: write because the review could not confirm that turning auto-merge
+# off works with read, and failing to turn it off would leave a merge pending.
 permissions:
   contents: write
   pull-requests: write
