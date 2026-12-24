@@ -12,9 +12,11 @@ name: Dependabot auto-merge
 # MERGE_BOT_CLIENT_ID and MERGE_BOT_PRIVATE_KEY are Dependabot secrets.
 #
 # pull_request runs this file as the PR has it. A Dependabot PR that bumps an
-# action under .github/ therefore runs the bumped action. The file check runs
-# first, in this repository's own shell, so such a PR runs no outside action
-# and never gets the merge token.
+# action under .github/ therefore runs the bumped action, and an action's
+# pre: hook runs at job start whatever the step's if: says. So the checks run
+# in a job of shell steps only, and the job with the actions and the key runs
+# only when they pass: a PR that changes .github/ runs no outside action in
+# this workflow and never gets the key.
 #
 # The merge goes through the LTS merge bot App, not GITHUB_TOKEN: GITHUB_TOKEN
 # cannot add a PR to a merge queue, and its merges start no push workflows.
@@ -33,10 +35,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  auto-merge:
+  # Shell steps only: no action from outside this repository runs here.
+  check:
     runs-on: ubuntu-latest
     # The private mirror syncs this file too; it merges by hand.
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Lagoon-Tech-Systems/lagoon-cockpit'
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
     steps:
       # Fail closed: this runs first, before anything that can fail, so a PR
       # that qualified on an earlier push keeps auto-merge only if this run
@@ -51,9 +56,8 @@ jobs:
             gh pr merge --disable-auto "$PR_URL"
           fi
 
-      # The steps below run only for Dependabot's own push; for anyone else
-      # the PR keeps auto-merge off and a person merges it. The files are
-      # checked before any action from outside this repository runs.
+      # Only Dependabot's own push may qualify; for anyone else the PR keeps
+      # auto-merge off and a person merges it.
       - name: Check the files and commits
         id: check
         if: github.actor == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
@@ -77,14 +81,18 @@ jobs:
 
           echo "ok=yes" >> "$GITHUB_OUTPUT"
 
+  merge:
+    needs: check
+    if: needs.check.outputs.ok == 'yes'
+    runs-on: ubuntu-latest
+    steps:
       - name: Read the update
         id: meta
-        if: steps.check.outputs.ok == 'yes'
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
       - name: Mint a one-hour merge token
         id: token
-        if: steps.check.outputs.ok == 'yes' && (steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor')
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.MERGE_BOT_CLIENT_ID }}
@@ -94,7 +102,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Turn on auto-merge
-        if: steps.check.outputs.ok == 'yes' && (steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor')
+        if: steps.token.outcome == 'success'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
