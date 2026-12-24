@@ -7,21 +7,25 @@ name: Dependabot auto-merge
 #   - anything under .github/, because a bot never merges a CI workflow change;
 #   - a Dependabot PR that holds a commit from anyone else.
 #
-# pull_request_target gives this workflow write access for a Dependabot PR. It
-# is safe here only because it never checks out or runs the PR's code.
+# The trigger is pull_request: GitHub blocks pull_request_target on public
+# repositories by default. A Dependabot run reads Dependabot secrets only, so
+# MERGE_BOT_CLIENT_ID and MERGE_BOT_PRIVATE_KEY are Dependabot secrets.
+#
+# pull_request runs this file as the PR has it. A Dependabot PR that bumps an
+# action under .github/ therefore runs the bumped action, and an action's
+# pre: hook runs at job start whatever the step's if: says. So the checks run
+# in a job of shell steps only, and the job with the actions and the key runs
+# only when they pass: a PR that changes .github/ runs no outside action in
+# this workflow and never gets the key.
 #
 # The merge goes through the LTS merge bot App, not GITHUB_TOKEN: GITHUB_TOKEN
 # cannot add a PR to a merge queue, and its merges start no push workflows.
-# A pull_request_target run reads Actions secrets, not Dependabot secrets.
-# MERGE_BOT_CLIENT_ID and MERGE_BOT_PRIVATE_KEY live in the merge-bot
-# environment, which only main may use, so a workflow on another branch
-# cannot read the key.
 
-on: pull_request_target
+on: pull_request
 
-# GITHUB_TOKEN only turns auto-merge off; turning it on uses the App token.
-# contents: write because the review could not confirm that turning auto-merge
-# off works with read, and failing to turn it off would leave a merge pending.
+# GITHUB_TOKEN only reads the PR and turns auto-merge off; turning it on uses
+# the App token. contents: write because the review could not confirm that
+# turning auto-merge off works with read, and failing to would leave a merge pending.
 permissions:
   contents: write
   pull-requests: write
@@ -31,11 +35,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  auto-merge:
+  # Shell steps only: no action from outside this repository runs here.
+  check:
     runs-on: ubuntu-latest
-    environment: merge-bot
     # The private mirror syncs this file too; it merges by hand.
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Lagoon-Tech-Systems/lagoon-cockpit'
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
     steps:
       # Fail closed: this runs first, before anything that can fail, so a PR
       # that qualified on an earlier push keeps auto-merge only if this run
@@ -50,38 +56,19 @@ jobs:
             gh pr merge --disable-auto "$PR_URL"
           fi
 
-      # The steps below run only for Dependabot's own push; for anyone else
-      # the PR keeps auto-merge off and a person merges it.
-      - name: Mint a one-hour merge token
-        id: token
-        if: github.actor == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-        with:
-          client-id: ${{ secrets.MERGE_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.MERGE_BOT_PRIVATE_KEY }}
-          repositories: lagoon-cockpit
-          permission-contents: write
-          permission-pull-requests: write
-
-      - name: Read the update
-        id: meta
-        if: github.actor == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-
-      - name: Turn on auto-merge if a bot may merge it
+      # Only Dependabot's own push may qualify; for anyone else the PR keeps
+      # auto-merge off and a person merges it.
+      - name: Check the files and commits
+        id: check
         if: github.actor == 'dependabot[bot]' && github.event.sender.login == 'dependabot[bot]'
         env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
         run: |
           set -euo pipefail
-          case "$UPDATE_TYPE" in
-            version-update:semver-patch|version-update:semver-minor) ;;
-            *) echo "A person merges this: update type is '$UPDATE_TYPE'."; exit 0 ;;
-          esac
+          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -q '^\.github/' <<<"$files"; then echo "A person merges this: it changes .github/."; exit 0; fi
 
           # fetch-metadata reads only the first commit; every commit must be
           # Dependabot's own and committed by GitHub (web-flow), so a commit
@@ -92,9 +79,33 @@ jobs:
             --jq '.[] | select(.author.login != "dependabot[bot]" or .committer.login != "web-flow" or .commit.committer.email != "noreply@github.com" or .commit.verification.verified != true) | .sha')
           if [ -n "$others" ]; then echo "A person merges this: commits not from Dependabot: $others"; exit 0; fi
 
-          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)')
-          if grep -q '^\.github/' <<<"$files"; then echo "A person merges this: it changes .github/."; exit 0; fi
+          echo "ok=yes" >> "$GITHUB_OUTPUT"
 
-          # --match-head-commit refuses if a push landed after the checks above.
-          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+  merge:
+    needs: check
+    if: needs.check.outputs.ok == 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the update
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Mint a one-hour merge token
+        id: token
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.MERGE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_BOT_PRIVATE_KEY }}
+          repositories: lagoon-cockpit
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Turn on auto-merge
+        if: steps.token.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # --match-head-commit refuses if a push landed after the checks above.
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
