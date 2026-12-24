@@ -5,16 +5,25 @@ name: Dependabot auto-merge
 # required check passes. A person still merges:
 #   - major versions, which broke the build here before (helmet 9, better-sqlite3 13);
 #   - anything under .github/, because a bot never merges a CI workflow change;
-#   - a Dependabot PR that someone else has pushed to.
+#   - a Dependabot PR that holds a commit from anyone else.
 #
-# pull_request_target gives the token write access for a Dependabot PR. It is
-# safe here only because this workflow never checks out or runs the PR's code.
+# pull_request_target gives this workflow write access for a Dependabot PR. It
+# is safe here only because it never checks out or runs the PR's code.
+#
+# The merge goes through the LTS merge bot App, not GITHUB_TOKEN: GITHUB_TOKEN
+# cannot add a PR to a merge queue, and its merges start no push workflows.
+# Dependabot runs read Dependabot secrets only, so MERGE_BOT_PRIVATE_KEY and
+# MERGE_BOT_CLIENT_ID live there.
 
 on: pull_request_target
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: write   # only to turn auto-merge off; turning it on uses the App token
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   auto-merge:
@@ -22,36 +31,56 @@ jobs:
     # The private mirror syncs this file too; it merges by hand.
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'Lagoon-Tech-Systems/lagoon-cockpit'
     steps:
+      # Fail closed: this runs first, before anything that can fail, so a PR
+      # that qualified on an earlier push keeps auto-merge only if this run
+      # turns it on again.
+      - name: Turn off any earlier auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
+
+      - name: Mint a one-hour merge token
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.MERGE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_BOT_PRIVATE_KEY }}
+          repositories: lagoon-cockpit
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Read the update
         id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      - name: Turn auto-merge on or off
+      - name: Turn on auto-merge if a bot may merge it
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
-          ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
-          reason=""
           case "$UPDATE_TYPE" in
             version-update:semver-patch|version-update:semver-minor) ;;
-            *) reason="update type is '$UPDATE_TYPE'" ;;
+            *) echo "A person merges this: update type is '$UPDATE_TYPE'."; exit 0 ;;
           esac
-          # fetch-metadata reads only the first commit, so a later push by
-          # someone else is caught here.
-          [ "$ACTOR" = "dependabot[bot]" ] || reason="last change by $ACTOR"
-          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')
-          if grep -q '^\.github/' <<<"$files"; then reason="changes .github/"; fi
 
-          if [ -z "$reason" ]; then
-            gh pr merge --auto --squash "$PR_URL"
-            exit 0
-          fi
-          echo "A person merges this: $reason."
-          # A PR that qualified earlier may still carry auto-merge from that push.
-          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
-            gh pr merge --disable-auto "$PR_URL"
-          fi
+          # fetch-metadata reads only the first commit; every commit must be
+          # Dependabot's own, signed by GitHub.
+          others=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" \
+            --jq '.[] | select(.author.login != "dependabot[bot]" or .commit.verification.verified != true) | .sha')
+          if [ -n "$others" ]; then echo "A person merges this: commits not from Dependabot: $others"; exit 0; fi
+
+          files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -q '^\.github/' <<<"$files"; then echo "A person merges this: it changes .github/."; exit 0; fi
+
+          # --match-head-commit refuses if a push landed after the checks above.
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
