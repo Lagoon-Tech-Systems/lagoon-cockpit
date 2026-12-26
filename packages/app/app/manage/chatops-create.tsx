@@ -27,7 +27,7 @@ interface Channel {
   name: string;
   platform: 'telegram' | 'slack';
   config: Record<string, unknown>;
-  subscribed_events: string[];
+  events: string[];
   enabled: boolean;
   created_at: string;
 }
@@ -105,7 +105,7 @@ function ChatOpsCreateContent() {
       } else if (channel.platform === 'slack' && channel.config) {
         setWebhookUrl(String(channel.config.webhook_url || ''));
       }
-      setSubscribedEvents(new Set((channel.subscribed_events ?? []) as EventType[]));
+      setSubscribedEvents(new Set(channel.events as EventType[]));
       setEnabled(channel.enabled);
     } catch (e) {
       setError(errorMessage(e));
@@ -166,7 +166,7 @@ function ChatOpsCreateContent() {
         name: name.trim(),
         platform,
         config,
-        subscribed_events: Array.from(subscribedEvents),
+        events: Array.from(subscribedEvents),
         enabled,
       };
 
