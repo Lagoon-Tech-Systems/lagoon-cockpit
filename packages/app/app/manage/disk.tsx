@@ -22,10 +22,10 @@ interface DiskUsage {
 
 interface PruneResult {
   totalReclaimed: number;
-  containers: number;
-  images: number;
-  volumes: number;
-  networks: number;
+  containers: { deleted: unknown[] };
+  images: { deleted: unknown[] };
+  volumes: { deleted: unknown[] };
+  networks: { deleted: unknown[] };
 }
 
 function formatBytes(bytes: number): string {
@@ -103,10 +103,10 @@ export default function DiskScreen() {
               Alert.alert(
                 'System Prune Complete',
                 `Total reclaimed: ${formatBytes(result.totalReclaimed)}\n\n` +
-                  `Containers removed: ${result.containers}\n` +
-                  `Images removed: ${result.images}\n` +
-                  `Volumes removed: ${result.volumes}\n` +
-                  `Networks removed: ${result.networks}`
+                  `Containers removed: ${result.containers.deleted.length}\n` +
+                  `Images removed: ${result.images.deleted.length}\n` +
+                  `Volumes removed: ${result.volumes.deleted.length}\n` +
+                  `Networks removed: ${result.networks.deleted.length}`
               );
               await fetchDisk();
             } catch (err) {
