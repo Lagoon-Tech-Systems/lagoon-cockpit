@@ -165,11 +165,16 @@ const cases: ScreenCase[] = [
     name: 'SSO provider',
     Screen: SsoDetailScreen,
     answers: (id, w) => ({
-      [`${ENT}/sso/providers/${id}`]: { id, name: `${w} idp`, type: 'saml', enabled: true },
+      [`${ENT}/sso/providers/${id}`]: {
+        id,
+        name: `${w} idp`,
+        entity_id: 'https://idp.example.test/entity',
+        sso_url: 'https://idp.example.test/sso',
+        enabled: 1,
+      },
     }),
     shared: {
       [`${ENT}/sso/sessions`]: { sessions: [] },
-      [`${ENT}/sso/metadata`]: { metadata_url: 'https://idp.example.test/metadata' },
     },
   },
   {

@@ -21,16 +21,17 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 
 /* ---------- Types ---------- */
 
-type ProviderType = 'saml' | 'oidc';
-
 interface SsoProvider {
   id: string;
   name: string;
-  type: ProviderType;
-  entity_id?: string;
-  sso_url?: string;
-  certificate?: string;
-  redirect_uri?: string;
+  entity_id: string;
+  sso_url: string;
+  slo_url: string | null;
+  binding: string;
+  name_id_format: string;
+  attribute_mapping: string;
+  auto_provision: 0 | 1;
+  default_role: string;
 }
 
 /* ---------- Constants ---------- */
@@ -57,28 +58,6 @@ function isValidPem(value: string): boolean {
   return /^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----\s*$/.test(value.trim());
 }
 
-interface TypeOption {
-  key: ProviderType;
-  label: string;
-  description: string;
-  color: string;
-}
-
-const TYPE_OPTIONS: TypeOption[] = [
-  {
-    key: 'saml',
-    label: 'SAML',
-    description: 'Security Assertion Markup Language',
-    color: COLORS.purple,
-  },
-  {
-    key: 'oidc',
-    label: 'OIDC',
-    description: 'OpenID Connect',
-    color: COLORS.blue,
-  },
-];
-
 /* ---------- Screen ---------- */
 
 function SsoCreateContent() {
@@ -87,11 +66,11 @@ function SsoCreateContent() {
   const isEditing = !!id;
 
   const [name, setName] = useState('');
-  const [providerType, setProviderType] = useState<ProviderType | null>(null);
   const [entityId, setEntityId] = useState('');
   const [ssoUrl, setSsoUrl] = useState('');
   const [certificate, setCertificate] = useState('');
-  const [redirectUri, setRedirectUri] = useState('');
+  // The settings this form does not show. An update replaces them all.
+  const [kept, setKept] = useState<Record<string, unknown>>({});
   const [submitting, setSubmitting] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
 
@@ -102,11 +81,16 @@ function SsoCreateContent() {
     apiFetch<SsoProvider>(`${ENT_API}/sso/providers/${id}`)
       .then((prov) => {
         setName(prov.name);
-        setProviderType(prov.type);
-        setEntityId(prov.entity_id ?? '');
-        setSsoUrl(prov.sso_url ?? '');
-        setCertificate(prov.certificate ?? '');
-        setRedirectUri(prov.redirect_uri ?? '');
+        setEntityId(prov.entity_id);
+        setSsoUrl(prov.sso_url);
+        setKept({
+          slo_url: prov.slo_url,
+          binding: prov.binding,
+          name_id_format: prov.name_id_format,
+          attribute_mapping: JSON.parse(prov.attribute_mapping),
+          auto_provision: prov.auto_provision,
+          default_role: prov.default_role,
+        });
       })
       .catch((err: unknown) => {
         const message = sanitizeErrorMessage(err, 'Failed to load provider');
@@ -115,7 +99,7 @@ function SsoCreateContent() {
       .finally(() => setLoadingExisting(false));
   }, [id]);
 
-  const canSubmit = name.trim().length > 0 && providerType !== null;
+  const canSubmit = [name, entityId, ssoUrl, certificate].every((value) => value.trim().length > 0);
 
   const ssoUrlError = ssoUrl.trim() && !isValidPublicUrl(ssoUrl.trim()) ? 'Invalid URL. Only public HTTP(S) URLs are allowed.' : '';
   const entityIdError = entityId.trim().startsWith('http') && !isValidPublicUrl(entityId.trim()) ? 'Invalid URL. Only public HTTP(S) URLs are allowed.' : '';
@@ -139,14 +123,13 @@ function SsoCreateContent() {
 
     setSubmitting(true);
     try {
-      const body: Record<string, unknown> = {
+      const body = {
+        ...kept,
         name: name.trim(),
-        type: providerType,
+        entity_id: entityId.trim(),
+        sso_url: ssoUrl.trim(),
+        certificate: certificate.trim(),
       };
-      if (entityId.trim()) body.entity_id = entityId.trim();
-      if (ssoUrl.trim()) body.sso_url = ssoUrl.trim();
-      if (certificate.trim()) body.certificate = certificate.trim();
-      if (redirectUri.trim()) body.redirect_uri = redirectUri.trim();
 
       if (isEditing) {
         await apiFetch(`${ENT_API}/sso/providers/${id}`, {
@@ -218,59 +201,9 @@ function SsoCreateContent() {
             />
           </GlassCard>
 
-          {/* Type Selector */}
-          <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Provider Type *</Text>
-            <Text style={styles.fieldHint}>Choose the authentication protocol</Text>
-            <View style={styles.typeGrid}>
-              {TYPE_OPTIONS.map((opt) => {
-                const isSelected = providerType === opt.key;
-                return (
-                  <TouchableOpacity
-                    key={opt.key}
-                    style={[
-                      styles.typeBtn,
-                      isSelected && {
-                        backgroundColor: opt.color + '20',
-                        borderColor: opt.color,
-                      },
-                    ]}
-                    onPress={() => setProviderType(opt.key)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.typeBtnHeader}>
-                      <Ionicons
-                        name="key-outline"
-                        size={20}
-                        color={isSelected ? opt.color : COLORS.textTertiary}
-                      />
-                      <Text
-                        style={[
-                          styles.typeBtnLabel,
-                          isSelected && { color: opt.color },
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                      {isSelected && (
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={16}
-                          color={opt.color}
-                          style={{ marginLeft: 'auto' }}
-                        />
-                      )}
-                    </View>
-                    <Text style={styles.typeBtnDesc}>{opt.description}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </GlassCard>
-
           {/* Entity ID */}
           <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Entity ID</Text>
+            <Text style={styles.fieldLabel}>Entity ID *</Text>
             <Text style={styles.fieldHint}>The unique identifier for the identity provider</Text>
             <TextInput
               style={styles.textInput}
@@ -287,7 +220,7 @@ function SsoCreateContent() {
 
           {/* SSO URL */}
           <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>SSO URL</Text>
+            <Text style={styles.fieldLabel}>SSO URL *</Text>
             <Text style={styles.fieldHint}>The sign-on endpoint URL</Text>
             <TextInput
               style={styles.textInput}
@@ -304,8 +237,11 @@ function SsoCreateContent() {
 
           {/* Certificate */}
           <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Certificate</Text>
-            <Text style={styles.fieldHint}>X.509 signing certificate (PEM format)</Text>
+            <Text style={styles.fieldLabel}>Certificate *</Text>
+            <Text style={styles.fieldHint}>
+              X.509 signing certificate (PEM format)
+              {isEditing ? '. The server does not send the saved one back: paste it again to save.' : ''}
+            </Text>
             <TextInput
               style={[styles.textInput, styles.multilineInput]}
               placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"
@@ -319,22 +255,6 @@ function SsoCreateContent() {
               autoCapitalize="none"
             />
             {certificateError ? <Text style={styles.validationError}>{certificateError}</Text> : null}
-          </GlassCard>
-
-          {/* Redirect URI */}
-          <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Redirect URI</Text>
-            <Text style={styles.fieldHint}>Where the IdP sends the authentication response</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="e.g. https://app.example.com/auth/callback"
-              placeholderTextColor={COLORS.textTertiary}
-              value={redirectUri}
-              onChangeText={setRedirectUri}
-              maxLength={500}
-              autoCapitalize="none"
-              keyboardType="url"
-            />
           </GlassCard>
 
           {/* Submit Button */}
@@ -420,32 +340,6 @@ const styles = StyleSheet.create({
   },
 
   /* Type selector */
-  typeGrid: {
-    gap: SPACING.sm,
-  },
-  typeBtn: {
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-  },
-  typeBtnHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: 4,
-  },
-  typeBtnLabel: {
-    ...FONT.bodyMedium,
-    color: COLORS.textSecondary,
-  },
-  typeBtnDesc: {
-    color: COLORS.textTertiary,
-    fontSize: 12,
-    marginLeft: 28,
-  },
 
   /* Validation */
   validationError: {
