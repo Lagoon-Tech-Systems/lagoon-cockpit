@@ -106,6 +106,9 @@ test("with the setting on, the source is reached", async () => {
 test.each([
   ["a link-local address, where cloud metadata lives", "http://169.254.169.254"],
   ["the IPv6 cloud metadata address", "http://[fd00:ec2::254]"],
+  ["a second IPv6 cloud metadata address", "http://[fd00:ec2::23]"],
+  ["another provider's IPv6 metadata address", "http://[fd20:ce::254]"],
+  ["a metadata address inside shared address space", "http://100.100.100.200"],
   ["the server's own loopback", "http://127.0.0.1:9090"],
 ])("with the setting on, %s stays refused", async (_label, url) => {
   process.env[SETTING] = "true";

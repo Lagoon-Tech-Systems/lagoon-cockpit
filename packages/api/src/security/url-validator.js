@@ -43,10 +43,15 @@ privateNetworks.addSubnet("100.64.0.0", 10, "ipv4");
 privateNetworks.addSubnet("172.16.0.0", 12, "ipv4");
 privateNetworks.addSubnet("192.168.0.0", 16, "ipv4");
 privateNetworks.addSubnet("fc00::", 7, "ipv6");
-const CLOUD_METADATA_IPV6 = "fd00:ec2::254"; // inside unique local, never opened
+// Cloud metadata addresses that sit inside those ranges are never opened.
+const cloudMetadata = new net.BlockList();
+cloudMetadata.addAddress("100.100.100.200", "ipv4");
+cloudMetadata.addSubnet("fd00:ec2::", 32, "ipv6");
+cloudMetadata.addAddress("fd20:ce::254", "ipv6");
 
 function isPrivateNetwork(ip) {
-  return ip !== CLOUD_METADATA_IPV6 && privateNetworks.check(ip, net.isIPv6(ip) ? "ipv6" : "ipv4");
+  const family = net.isIPv6(ip) ? "ipv6" : "ipv4";
+  return privateNetworks.check(ip, family) && !cloudMetadata.check(ip, family);
 }
 
 /** True for an address the server must not call. An IPv4 address mapped into IPv6 is judged as IPv4. */
