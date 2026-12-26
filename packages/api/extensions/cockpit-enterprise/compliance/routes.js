@@ -235,13 +235,11 @@ router.get("/logs/:id", (req, res) => {
 });
 
 // Create compliance log entry — serialized via transaction to prevent hash chain forks
-router.post("/logs", (req, res) => {
+router.post("/logs", requireRole("admin"), (req, res) => {
   try {
     const {
       category,
       severity,
-      actor_id,
-      actor_type,
       action,
       resource_type,
       resource_id,
@@ -272,7 +270,7 @@ router.post("/logs", (req, res) => {
       timestamp,
       category,
       action,
-      actor_id: actor_id || req.user?.id || "system",
+      actor_id: String(req.user.id),
       resource_type: resource_type || null,
       resource_id: resource_id || null,
       outcome: outcome || "success",
@@ -300,7 +298,7 @@ router.post("/logs", (req, res) => {
         category,
         severity || "info",
         entry.actor_id,
-        actor_type || "user",
+        "user",
         req.ip,
         req.get("user-agent") || "",
         action,
