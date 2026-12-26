@@ -24,50 +24,72 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 interface CustomRole {
   id: string;
   name: string;
-  description?: string;
-  permissions?: string[];
+  description: string | null;
+  permissions: Record<string, string[]>;
 }
 
 /* ---------- Constants ---------- */
 
 const ENT_API = '/api/ext/cockpit-enterprise';
 
+interface PermissionOption {
+  label: string;
+  resource: string;
+  actions: string[];
+}
+
+const MANAGE = ['create', 'update', 'delete'];
+
 /** Available permissions — grouped for UI */
-const PERMISSION_GROUPS: { group: string; permissions: { key: string; label: string }[] }[] = [
+const PERMISSION_GROUPS: { group: string; permissions: PermissionOption[] }[] = [
   {
     group: 'Containers',
     permissions: [
-      { key: 'containers_view', label: 'View containers' },
-      { key: 'containers_manage', label: 'Start/stop/restart containers' },
-      { key: 'containers_delete', label: 'Delete containers' },
+      { label: 'View containers', resource: 'containers', actions: ['read'] },
+      { label: 'Start/stop/restart containers', resource: 'containers', actions: ['execute'] },
+      { label: 'Delete containers', resource: 'containers', actions: ['delete'] },
     ],
   },
   {
     group: 'Monitoring',
     permissions: [
-      { key: 'metrics_view', label: 'View metrics and dashboards' },
-      { key: 'alerts_manage', label: 'Create and manage alert rules' },
-      { key: 'incidents_manage', label: 'Declare and resolve incidents' },
+      { label: 'Create and manage alert rules', resource: 'alerts', actions: MANAGE },
+      { label: 'Declare and resolve incidents', resource: 'incidents', actions: ['create', 'update'] },
     ],
   },
   {
     group: 'Administration',
     permissions: [
-      { key: 'users_view', label: 'View user list' },
-      { key: 'users_manage', label: 'Invite and manage users' },
-      { key: 'roles_manage', label: 'Create and assign roles' },
-      { key: 'settings_manage', label: 'Modify server settings' },
+      { label: 'View user list', resource: 'users', actions: ['read'] },
+      { label: 'Invite and manage users', resource: 'users', actions: MANAGE },
+      { label: 'Create and assign roles', resource: 'roles', actions: MANAGE },
+      { label: 'Modify server settings', resource: 'settings', actions: ['update'] },
     ],
   },
   {
     group: 'Integrations',
     permissions: [
-      { key: 'webhooks_manage', label: 'Manage webhooks' },
-      { key: 'integrations_manage', label: 'Configure integrations' },
-      { key: 'sso_manage', label: 'Manage SSO providers' },
+      { label: 'Manage webhooks', resource: 'webhooks', actions: MANAGE },
+      { label: 'Configure integrations', resource: 'integrations', actions: MANAGE },
+      { label: 'Manage SSO providers', resource: 'sso', actions: MANAGE },
     ],
   },
 ];
+
+/** The "resource:action" pairs one checkbox stands for. */
+function pairsOf({ resource, actions }: PermissionOption): string[] {
+  return actions.map((action) => `${resource}:${action}`);
+}
+
+/** The API takes one entry per resource. */
+function groupByResource(pairs: Set<string>) {
+  const byResource: Record<string, string[]> = {};
+  for (const pair of pairs) {
+    const [resource, action] = pair.split(':');
+    (byResource[resource] ??= []).push(action);
+  }
+  return Object.entries(byResource).map(([resource, actions]) => ({ resource, actions }));
+}
 
 /* ---------- Screen ---------- */
 
@@ -90,7 +112,14 @@ function RolesCreateContent() {
       .then((r) => {
         setName(r.name);
         setDescription(r.description ?? '');
-        setSelectedPermissions(new Set(r.permissions ?? []));
+        // Pairs no checkbox stands for stay in the set, so saving keeps them.
+        setSelectedPermissions(
+          new Set(
+            Object.entries(r.permissions).flatMap(([resource, actions]) =>
+              actions.map((action) => `${resource}:${action}`),
+            ),
+          ),
+        );
       })
       .catch((err: unknown) => {
         const message = sanitizeErrorMessage(err, 'Failed to load role');
@@ -99,17 +128,25 @@ function RolesCreateContent() {
       .finally(() => setLoadingExisting(false));
   }, [id]);
 
-  const togglePermission = (key: string) => {
+  const isSelected = (option: PermissionOption) =>
+    pairsOf(option).every((pair) => selectedPermissions.has(pair));
+
+  const togglePermission = (option: PermissionOption) => {
+    const checked = isSelected(option);
     setSelectedPermissions((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
+      for (const pair of pairsOf(option)) {
+        if (checked) {
+          next.delete(pair);
+        } else {
+          next.add(pair);
+        }
       }
       return next;
     });
   };
+
+  const selectedCount = PERMISSION_GROUPS.flatMap((g) => g.permissions).filter(isSelected).length;
 
   const canSubmit = name.trim().length > 0;
 
@@ -120,7 +157,7 @@ function RolesCreateContent() {
     try {
       const body: Record<string, unknown> = {
         name: name.trim(),
-        permissions: Array.from(selectedPermissions),
+        permissions: groupByResource(selectedPermissions),
       };
       if (description.trim()) body.description = description.trim();
 
@@ -215,19 +252,19 @@ function RolesCreateContent() {
           <GlassCard style={styles.section}>
             <Text style={styles.fieldLabel}>Permissions</Text>
             <Text style={styles.fieldHint}>
-              {selectedPermissions.size} selected
+              {selectedCount} selected
             </Text>
 
             {PERMISSION_GROUPS.map((group) => (
               <View key={group.group} style={styles.permGroup}>
                 <Text style={styles.permGroupTitle}>{group.group}</Text>
                 {group.permissions.map((perm) => {
-                  const isChecked = selectedPermissions.has(perm.key);
+                  const isChecked = isSelected(perm);
                   return (
                     <TouchableOpacity
-                      key={perm.key}
+                      key={perm.label}
                       style={styles.permCheckRow}
-                      onPress={() => togglePermission(perm.key)}
+                      onPress={() => togglePermission(perm)}
                       activeOpacity={0.7}
                     >
                       <Ionicons

@@ -24,16 +24,14 @@ import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 interface CustomRole {
   id: string;
   name: string;
-  description?: string;
-  is_system?: boolean;
-  permissions?: string[];
+  description: string | null;
+  is_system: 0 | 1;
+  permissions: Record<string, string[]>;
 }
 
 interface RoleUser {
-  id: string;
-  email?: string;
-  name?: string;
-  assigned_at?: string;
+  user_id: string;
+  assigned_at: string;
 }
 
 interface RoleUsersResponse {
@@ -83,7 +81,7 @@ function RolesDetailContent() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [assignEmail, setAssignEmail] = useState('');
+  const [assignUserId, setAssignUserId] = useState('');
   const [assigning, setAssigning] = useState(false);
 
   const requestAll = useCallback(
@@ -112,14 +110,14 @@ function RolesDetailContent() {
   };
 
   const handleAssignUser = async () => {
-    if (!id || !assignEmail.trim()) return;
+    if (!id || !assignUserId.trim()) return;
     setAssigning(true);
     try {
       await apiFetch(`${ENT_API}/roles/${id}/users`, {
         method: 'POST',
-        body: JSON.stringify({ email: assignEmail.trim() }),
+        body: JSON.stringify({ user_id: assignUserId.trim() }),
       });
-      setAssignEmail('');
+      setAssignUserId('');
       await fetchAll(false);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to assign user');
@@ -129,10 +127,10 @@ function RolesDetailContent() {
     }
   };
 
-  const handleUnassignUser = (userId: string, userName: string) => {
+  const handleUnassignUser = (userId: string) => {
     Alert.alert(
       'Remove User',
-      `Remove ${userName} from this role?`,
+      `Remove user ${userId} from this role?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -224,7 +222,8 @@ function RolesDetailContent() {
 
   if (!role) return null;
 
-  const permissions = role.permissions ?? [];
+  const permissions = Object.entries(role.permissions);
+  const permissionCount = permissions.reduce((count, [, actions]) => count + actions.length, 0);
 
   return (
     <>
@@ -268,7 +267,7 @@ function RolesDetailContent() {
             )}
 
             <View style={styles.headerBadges}>
-              {role.is_system && (
+              {role.is_system === 1 && (
                 <View style={[styles.badge, { backgroundColor: COLORS.orange + '20', borderColor: COLORS.orange }]}>
                   <Ionicons name="lock-closed" size={12} color={COLORS.orange} />
                   <Text style={[styles.badgeText, { color: COLORS.orange }]}>System Role</Text>
@@ -290,7 +289,7 @@ function RolesDetailContent() {
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>Permissions</Text>
               <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>{permissions.length}</Text>
+                <Text style={styles.countBadgeText}>{permissionCount}</Text>
               </View>
             </View>
 
@@ -301,10 +300,10 @@ function RolesDetailContent() {
               </View>
             ) : (
               <View style={styles.permissionsList}>
-                {permissions.map((perm, index) => (
-                  <View key={perm} style={[styles.permissionItem, index < permissions.length - 1 && styles.permissionItemBorder]}>
+                {permissions.map(([resource, actions], index) => (
+                  <View key={resource} style={[styles.permissionItem, index < permissions.length - 1 && styles.permissionItemBorder]}>
                     <Ionicons name="shield-checkmark-outline" size={14} color={COLORS.green} />
-                    <Text style={styles.permissionText}>{formatPermission(perm)}</Text>
+                    <Text style={styles.permissionText}>{formatPermission(resource)}: {actions.join(', ')}</Text>
                   </View>
                 ))}
               </View>
@@ -328,17 +327,17 @@ function RolesDetailContent() {
             <View style={styles.assignRow}>
               <TextInput
                 style={styles.assignInput}
-                placeholder="User email to assign..."
+                placeholder="User ID to assign..."
                 placeholderTextColor={COLORS.textTertiary}
-                value={assignEmail}
-                onChangeText={setAssignEmail}
+                value={assignUserId}
+                onChangeText={setAssignUserId}
                 autoCapitalize="none"
-                keyboardType="email-address"
               />
               <TouchableOpacity
-                style={[styles.assignBtn, (!assignEmail.trim() || assigning) && styles.assignBtnDisabled]}
+                style={[styles.assignBtn, (!assignUserId.trim() || assigning) && styles.assignBtnDisabled]}
                 onPress={handleAssignUser}
-                disabled={!assignEmail.trim() || assigning}
+                disabled={!assignUserId.trim() || assigning}
+                accessibilityLabel="Assign user"
               >
                 <Ionicons name="person-add-outline" size={16} color={COLORS.buttonPrimaryText} />
               </TouchableOpacity>
@@ -351,16 +350,16 @@ function RolesDetailContent() {
               </View>
             ) : (
               users.map((user, index) => (
-                <View key={user.id} style={[styles.userItem, index < users.length - 1 && styles.userItemBorder]}>
+                <View key={user.user_id} style={[styles.userItem, index < users.length - 1 && styles.userItemBorder]}>
                   <View style={styles.userInfo}>
                     <Ionicons name="person-circle-outline" size={16} color={COLORS.blue} />
                     <Text style={styles.userName} numberOfLines={1}>
-                      {user.email ?? user.name ?? 'Unknown user'}
+                      User {user.user_id}
                     </Text>
                   </View>
                   <TouchableOpacity
                     style={styles.unassignBtn}
-                    onPress={() => handleUnassignUser(user.id, user.email ?? user.name ?? 'this user')}
+                    onPress={() => handleUnassignUser(user.user_id)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
                     <Text style={styles.unassignText}>Remove</Text>

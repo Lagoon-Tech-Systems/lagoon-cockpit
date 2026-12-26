@@ -22,9 +22,8 @@ interface CustomRole {
   id: string;
   name: string;
   description?: string;
-  is_system?: boolean;
-  user_count?: number;
-  permissions?: string[];
+  is_system: 0 | 1;
+  permission_count: number;
 }
 
 interface RolesListResponse {
@@ -96,8 +95,6 @@ function RolesListContent() {
   };
 
   const renderRole = ({ item, index }: { item: CustomRole; index: number }) => {
-    const userCount = item.user_count ?? 0;
-
     return (
       <FadeSlideIn delay={index * 50}>
         <TouchableOpacity
@@ -111,7 +108,7 @@ function RolesListContent() {
               <Text style={styles.cardName} numberOfLines={1}>
                 {item.name}
               </Text>
-              {item.is_system && (
+              {item.is_system === 1 && (
                 <View style={[styles.badge, { backgroundColor: COLORS.orange + '20', borderColor: COLORS.orange }]}>
                   <Ionicons name="lock-closed" size={10} color={COLORS.orange} />
                   <Text style={[styles.badgeText, { color: COLORS.orange }]}>System</Text>
@@ -126,24 +123,16 @@ function RolesListContent() {
               </Text>
             ) : null}
 
-            {/* User count */}
-            <View style={styles.metaRow}>
-              <View style={styles.userCountBadge}>
-                <Ionicons name="people-outline" size={12} color={COLORS.textTertiary} />
-                <Text style={styles.userCountText}>
-                  {userCount} user{userCount !== 1 ? 's' : ''}
-                </Text>
-              </View>
-
-              {item.permissions && item.permissions.length > 0 && (
+            {item.permission_count > 0 && (
+              <View style={styles.metaRow}>
                 <View style={styles.permCountBadge}>
                   <Ionicons name="shield-checkmark-outline" size={12} color={COLORS.textTertiary} />
                   <Text style={styles.permCountText}>
-                    {item.permissions.length} permission{item.permissions.length !== 1 ? 's' : ''}
+                    {item.permission_count} permission{item.permission_count !== 1 ? 's' : ''}
                   </Text>
                 </View>
-              )}
-            </View>
+              </View>
+            )}
           </View>
 
           <Ionicons name="chevron-forward" size={16} color={COLORS.textTertiary} style={{ alignSelf: 'center', marginRight: SPACING.md }} />
@@ -306,15 +295,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.lg,
-  },
-  userCountBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  userCountText: {
-    color: COLORS.textTertiary,
-    fontSize: 12,
   },
   permCountBadge: {
     flexDirection: 'row',
