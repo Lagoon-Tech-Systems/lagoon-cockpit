@@ -25,8 +25,11 @@ router.get("/api/containers/:id", requireAuth, validateContainerId, async (req, 
       containers.inspectContainer(req.params.id),
       containers.getContainerStats(req.params.id).catch(() => null),
     ]);
+    // Only operators and admins see the environment, where secrets live.
+    const seesEnv = ["admin", "operator"].includes(req.user.role);
+    const container = seesEnv || !info?.Config ? info : { ...info, Config: { ...info.Config, Env: undefined } };
     res.json({
-      container: info,
+      container,
       stats,
       exitCode: info?.State?.ExitCode ?? null,
       oomKilled: info?.State?.OOMKilled ?? false,
