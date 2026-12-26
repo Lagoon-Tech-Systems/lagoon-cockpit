@@ -111,7 +111,7 @@ async function probeHTTP(monitor, start) {
       opts.body = monitor.body;
     }
 
-    const resp = await fetch(monitor.url, opts);
+    const resp = await fetchCheckingEachHop(monitor.url, opts);
     const responseTime = Date.now() - start;
 
     clearTimeout(timer);
@@ -422,6 +422,16 @@ async function validateTargetUrl(urlStr) {
   for (const addr of addresses) {
     if (isPrivateIP(addr)) throw new Error("Target resolves to private IP");
   }
+}
+
+// Redirects are followed by hand, so that every address on the way passes the check.
+async function fetchCheckingEachHop(url, opts, hopsLeft = 5) {
+  await validateTargetUrl(url);
+  const resp = await fetch(url, { ...opts, redirect: "manual" });
+  const location = resp.headers.get("location");
+  if (resp.status < 300 || resp.status >= 400 || !location) return resp;
+  if (hopsLeft === 0) throw new Error("Too many redirects");
+  return fetchCheckingEachHop(new URL(location, url).href, opts, hopsLeft - 1);
 }
 
 function getMonitorOrFail(id, res) {

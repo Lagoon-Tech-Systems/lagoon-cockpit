@@ -846,6 +846,7 @@ async function notifySubscribers(pageId, payload) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...payload, page_id: pageId, subscriber_id: sub.id }),
+            redirect: "error",
           }).catch(() => {});
         } catch (_) {
           // Ignore individual webhook failures
