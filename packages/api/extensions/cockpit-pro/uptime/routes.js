@@ -396,6 +396,7 @@ async function validateTargetUrl(urlStr) {
     parsed = { hostname: parts[0] };
   }
   const hostname = parsed.hostname;
+  if (!hostname) throw new Error("Target has no host");
 
   // Direct IP check
   if (net.isIP(hostname)) {
@@ -406,6 +407,7 @@ async function validateTargetUrl(urlStr) {
   // DNS resolution check
   // lookup is what the request itself uses, and it returns IPv4 and IPv6 addresses.
   const addresses = await dns.promises.lookup(hostname, { all: true });
+  if (addresses.length === 0) throw new Error("Target does not resolve");
   for (const { address } of addresses) {
     if (isPrivateIp(address)) throw new Error("Target resolves to private IP");
   }

@@ -159,6 +159,12 @@ describe("an uptime check, on the way to its target", () => {
   });
 });
 
+test("an uptime monitor needs a target with a host", async () => {
+  const res = await post("/uptime/monitors", { name: "no host", url: "file:///etc/hostname", type: "http" });
+
+  expect(res.status).toBe(400);
+});
+
 test("a status page subscriber's webhook does not follow a redirect", async () => {
   const page = await post("/status-pages", { name: "Services" });
   database
