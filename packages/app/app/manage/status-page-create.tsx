@@ -27,24 +27,12 @@ interface StatusPage {
   slug: string;
   description: string | null;
   custom_domain: string | null;
-  is_public: boolean;
+  is_public: 0 | 1;
 }
 
 /* ---------- Constants ---------- */
 
 const PRO_API = '/api/ext/cockpit-pro';
-
-/* ---------- Helpers ---------- */
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
 
 /* ---------- Staggered Animation ---------- */
 
@@ -78,7 +66,6 @@ function StatusPageCreateContent() {
 
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [description, setDescription] = useState('');
   const [customDomain, setCustomDomain] = useState('');
   const [isPublic, setIsPublic] = useState(true);
@@ -96,10 +83,9 @@ function StatusPageCreateContent() {
       const res = await apiFetch<StatusPage>(`${PRO_API}/status-pages/${id}`);
       setName(res.name);
       setSlug(res.slug);
-      setSlugManuallyEdited(true); // don't auto-generate slug in edit mode
       setDescription(res.description ?? '');
       setCustomDomain(res.custom_domain ?? '');
-      setIsPublic(res.is_public);
+      setIsPublic(res.is_public === 1);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to load status page');
       setLoadError(message);
@@ -112,39 +98,22 @@ function StatusPageCreateContent() {
     if (isEditing) fetchPage();
   }, [isEditing, fetchPage]);
 
-  /* Auto-generate slug from name */
-  const handleNameChange = (text: string) => {
-    setName(text);
-    if (!slugManuallyEdited) {
-      setSlug(slugify(text));
-    }
-  };
-
-  const handleSlugChange = (text: string) => {
-    setSlugManuallyEdited(true);
-    setSlug(text.toLowerCase().replace(/[^a-z0-9-]/g, ''));
-  };
-
   /* Save */
   const handleSave = async () => {
     if (!name.trim()) {
       Alert.alert('Validation', 'Name is required.');
       return;
     }
-    if (!slug.trim()) {
-      Alert.alert('Validation', 'Slug is required.');
-      return;
-    }
 
     setSaving(true);
     try {
-      const body: Record<string, unknown> = {
+      // null clears a field: an update keeps any field that is left out.
+      const body = {
         name: name.trim(),
-        slug: slug.trim(),
+        description: description.trim() || null,
+        custom_domain: customDomain.trim() || null,
+        is_public: isPublic,
       };
-      if (description.trim()) body.description = description.trim();
-      if (customDomain.trim()) body.custom_domain = customDomain.trim();
-      body.is_public = isPublic;
 
       if (isEditing) {
         await apiFetch(`${PRO_API}/status-pages/${id}`, {
@@ -152,10 +121,13 @@ function StatusPageCreateContent() {
           body: JSON.stringify(body),
         });
       } else {
-        await apiFetch(`${PRO_API}/status-pages`, {
+        const created = await apiFetch<StatusPage>(`${PRO_API}/status-pages`, {
           method: 'POST',
           body: JSON.stringify(body),
         });
+        // The server picks the address: the new page shows it.
+        router.replace(`/manage/status-page-detail?id=${created.id}`);
+        return;
       }
       router.back();
     } catch (err: unknown) {
@@ -215,27 +187,21 @@ function StatusPageCreateContent() {
             placeholder="e.g. Production Services"
             placeholderTextColor={COLORS.textTertiary}
             value={name}
-            onChangeText={handleNameChange}
+            onChangeText={setName}
             autoFocus={!isEditing}
           />
         </View>
       </FadeSlideIn>
 
-      {/* Slug */}
+      {/* Address */}
       <FadeSlideIn delay={50}>
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Slug *</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="production-services"
-            placeholderTextColor={COLORS.textTertiary}
-            value={slug}
-            onChangeText={handleSlugChange}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <Text style={styles.fieldLabel}>Address</Text>
+          {isEditing && <Text style={styles.addressText}>/{slug}</Text>}
           <Text style={styles.fieldHint}>
-            URL path for the status page
+            {isEditing
+              ? 'Set by the server from the name: renaming the page changes it'
+              : 'Set by the server from the name'}
           </Text>
         </View>
       </FadeSlideIn>
@@ -362,6 +328,10 @@ const styles = StyleSheet.create({
     ...FONT.label,
     color: COLORS.textSecondary,
     marginBottom: SPACING.sm,
+  },
+  addressText: {
+    ...FONT.mono,
+    color: COLORS.textPrimary,
   },
   input: {
     ...FONT.body,
