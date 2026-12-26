@@ -86,7 +86,9 @@ describe('compliance settings', () => {
   beforeEach(() => {
     mockApiFetch.mockImplementation((path: string) =>
       Promise.resolve(
-        path === `${ENT}/compliance/verify-chain` ? { verified: true, message: 'Hash chain integrity verified' } : CONFIG,
+        path === `${ENT}/compliance/verify-chain`
+          ? { verified: true, entries_checked: 42, range: { from: 1, to: 42 }, message: 'Hash chain integrity verified' }
+          : CONFIG,
       ),
     );
   });
@@ -112,6 +114,47 @@ describe('compliance settings', () => {
 
     await fireEvent.press(await screen.findByText('Verify Chain Integrity'));
 
-    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Chain Verified', 'Hash chain integrity verified'));
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Chain Verified', '42 entries checked.'));
+  });
+
+  /** The server checks one part of the chain per call: 10,000 entries, then the 250 that are left. */
+  function chainInTwoParts(second: object) {
+    mockApiFetch.mockImplementation((path: string, init?: { body?: string }) => {
+      if (path !== `${ENT}/compliance/verify-chain`) return Promise.resolve(CONFIG);
+      const { from } = JSON.parse(init?.body ?? '{}');
+      return Promise.resolve(
+        from === 1
+          ? { verified: true, entries_checked: 10000, range: { from: 1, to: 10000 }, message: 'Hash chain integrity verified' }
+          : second,
+      );
+    });
+  }
+
+  it('checks the whole chain, not only its first part', async () => {
+    chainInTwoParts({ verified: true, entries_checked: 250, range: { from: 10001, to: 10250 }, message: 'Hash chain integrity verified' });
+    await render(<ComplianceConfigScreen />);
+
+    await fireEvent.press(await screen.findByText('Verify Chain Integrity'));
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Chain Verified', '10250 entries checked.'));
+  });
+
+  it('reports a break found after the first part', async () => {
+    chainInTwoParts({
+      verified: false,
+      entries_checked: 250,
+      broken_at_id: 10007,
+      message: 'Hash chain broken at entry ID 10007. Entry hash mismatch (possible data tampering)',
+    });
+    await render(<ComplianceConfigScreen />);
+
+    await fireEvent.press(await screen.findByText('Verify Chain Integrity'));
+
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Chain Invalid',
+        'Hash chain broken at entry ID 10007. Entry hash mismatch (possible data tampering)',
+      ),
+    );
   });
 });

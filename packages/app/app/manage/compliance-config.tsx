@@ -26,6 +26,15 @@ interface ComplianceConfig {
 
 /* ---------- Constants ---------- */
 
+const CHAIN_CHECK_SIZE = 10000; // the most the server checks in one call
+
+interface ChainCheck {
+  verified: boolean;
+  entries_checked: number;
+  range?: { from: number; to: number };
+  message: string;
+}
+
 const ENT_API = '/api/ext/cockpit-enterprise';
 
 /* ---------- Staggered Animation ---------- */
@@ -107,13 +116,23 @@ function ComplianceConfigContent() {
   const handleVerifyChain = async () => {
     setVerifying(true);
     try {
-      const res = await apiFetch<{ verified: boolean; message: string }>(`${ENT_API}/compliance/verify-chain`, {
-        method: 'POST',
-      });
-      Alert.alert(
-        res.verified ? 'Chain Verified' : 'Chain Invalid',
-        res.message
-      );
+      // The server checks one part of the chain per call, so ask until the end is reached.
+      let from = 1;
+      let checked = 0;
+      for (;;) {
+        const res = await apiFetch<ChainCheck>(`${ENT_API}/compliance/verify-chain`, {
+          method: 'POST',
+          body: JSON.stringify({ from, limit: CHAIN_CHECK_SIZE }),
+        });
+        if (!res.verified) {
+          Alert.alert('Chain Invalid', res.message);
+          return;
+        }
+        checked += res.entries_checked;
+        if (res.entries_checked < CHAIN_CHECK_SIZE || !res.range) break;
+        from = res.range.to + 1;
+      }
+      Alert.alert('Chain Verified', `${checked} entries checked.`);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to verify chain');
       Alert.alert('Error', message);
