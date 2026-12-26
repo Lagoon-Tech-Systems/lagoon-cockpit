@@ -31,11 +31,11 @@ function isValidPem(value: string): boolean {
 function MtlsCreateContent() {
   const router = useRouter();
 
-  const [name, setName] = useState('');
+  const [hostname, setHostname] = useState('');
   const [certificate, setCertificate] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const canSubmit = name.trim().length > 0 && certificate.trim().length > 0;
+  const canSubmit = hostname.trim().length > 0 && certificate.trim().length > 0;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -48,7 +48,7 @@ function MtlsCreateContent() {
     setSubmitting(true);
     try {
       const body = {
-        name: name.trim(),
+        hostname: hostname.trim(),
         certificate: certificate.trim(),
       };
 
@@ -85,17 +85,17 @@ function MtlsCreateContent() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Name */}
+          {/* Hostname */}
           <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Agent Name *</Text>
-            <Text style={styles.fieldHint}>A unique name to identify this agent</Text>
+            <Text style={styles.fieldLabel}>Hostname *</Text>
+            <Text style={styles.fieldHint}>The host this agent runs on</Text>
             <TextInput
               style={styles.textInput}
               placeholder="e.g. production-worker-01"
               placeholderTextColor={COLORS.textTertiary}
-              value={name}
-              onChangeText={setName}
-              maxLength={200}
+              value={hostname}
+              onChangeText={setHostname}
+              maxLength={255}
               autoFocus
               autoCapitalize="none"
             />

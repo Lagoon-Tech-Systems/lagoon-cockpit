@@ -24,25 +24,16 @@ import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 
 interface MtlsAgent {
   id: string;
-  name: string;
-  fingerprint?: string;
-  certificate?: string;
-  enabled: boolean;
-  status: string;
-  last_seen?: string;
-  last_verified?: string;
+  hostname: string;
+  cert_fingerprint: string;
+  enabled: 0 | 1;
+  last_seen_at: string | null;
   created_at: string;
 }
 
 /* ---------- Constants ---------- */
 
 const ENT_API = '/api/ext/cockpit-enterprise';
-
-const STATUS_COLORS: Record<string, string> = {
-  active: COLORS.green,
-  inactive: COLORS.textTertiary,
-  revoked: COLORS.red,
-};
 
 /* ---------- Helpers ---------- */
 
@@ -189,13 +180,11 @@ function MtlsDetailContent() {
 
   if (!agent) return null;
 
-  const statusColor = STATUS_COLORS[agent.status] ?? COLORS.textTertiary;
-
   return (
     <>
       <Stack.Screen
         options={{
-          title: agent.name,
+          title: agent.hostname,
           headerBackTitle: 'mTLS',
         }}
       />
@@ -217,21 +206,10 @@ function MtlsDetailContent() {
         <FadeSlideIn delay={0}>
           <GlassCard style={styles.headerCard} elevated>
             <View style={styles.headerTopRow}>
-              <Text style={styles.headerTitle}>{agent.name}</Text>
+              <Text style={styles.headerTitle}>{agent.hostname}</Text>
             </View>
 
             <View style={styles.headerBadges}>
-              <View style={[
-                styles.badge,
-                {
-                  backgroundColor: statusColor + '20',
-                  borderColor: statusColor,
-                },
-              ]}>
-                <Text style={[styles.badgeText, { color: statusColor }]}>
-                  {agent.status.toUpperCase()}
-                </Text>
-              </View>
               <View style={[
                 styles.badge,
                 {
@@ -278,33 +256,21 @@ function MtlsDetailContent() {
             <Text style={styles.sectionTitle}>Details</Text>
 
             <View style={styles.configRow}>
-              <Text style={styles.configLabel}>Name</Text>
-              <Text style={styles.configValue}>{agent.name}</Text>
+              <Text style={styles.configLabel}>Hostname</Text>
+              <Text style={styles.configValue}>{agent.hostname}</Text>
             </View>
-            {agent.fingerprint && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Fingerprint</Text>
-                <Text style={styles.configValueMono} numberOfLines={2}>{agent.fingerprint}</Text>
-              </View>
-            )}
             <View style={styles.configRow}>
-              <Text style={styles.configLabel}>Status</Text>
-              <Text style={[styles.configValue, { color: statusColor }]}>{agent.status}</Text>
+              <Text style={styles.configLabel}>Fingerprint</Text>
+              <Text style={styles.configValueMono} numberOfLines={2}>{agent.cert_fingerprint}</Text>
             </View>
             <View style={styles.configRow}>
               <Text style={styles.configLabel}>Created</Text>
               <Text style={styles.configValue}>{formatDateTime(agent.created_at)}</Text>
             </View>
-            {agent.last_seen && (
+            {agent.last_seen_at && (
               <View style={styles.configRow}>
                 <Text style={styles.configLabel}>Last Seen</Text>
-                <Text style={styles.configValue}>{formatDateTime(agent.last_seen)}</Text>
-              </View>
-            )}
-            {agent.last_verified && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Last Verified</Text>
-                <Text style={styles.configValue}>{formatDateTime(agent.last_verified)}</Text>
+                <Text style={styles.configValue}>{formatDateTime(agent.last_seen_at)}</Text>
               </View>
             )}
           </GlassCard>
