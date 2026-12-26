@@ -57,7 +57,11 @@ function listUsers() {
 /** Delete a user (admin only) */
 function deleteUser(id) {
   if (!db) throw new Error("User database not initialized");
-  db.prepare("DELETE FROM users WHERE id = ?").run(id);
+  // The user's phones go too, or they keep receiving every alert.
+  db.transaction(() => {
+    db.prepare("DELETE FROM push_tokens WHERE user_id = ?").run(id);
+    db.prepare("DELETE FROM users WHERE id = ?").run(id);
+  })();
 }
 
 /** Update user role (admin only) */
