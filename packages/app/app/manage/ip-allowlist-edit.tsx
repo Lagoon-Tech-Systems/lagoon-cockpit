@@ -9,7 +9,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Switch,
   ActivityIndicator,
 } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
@@ -25,11 +24,10 @@ import { FeatureGate } from '../../src/edition/FeatureGate';
 interface IpRule {
   id: string;
   cidr: string;
-  label: string;
-  description?: string;
-  enabled: boolean;
-  created_at: string;
-  updated_at?: string;
+  label: string | null;
+  scope: string;
+  scope_id: string | null;
+  expires_at: string | null;
 }
 
 /* ---------- Constants ---------- */
@@ -43,9 +41,9 @@ function IpAllowlistEditContent() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [label, setLabel] = useState('');
-  const [description, setDescription] = useState('');
-  const [enabled, setEnabled] = useState(true);
   const [cidr, setCidr] = useState('');
+  // Not on the form. An update replaces them, so they go back as they came.
+  const [kept, setKept] = useState<Pick<IpRule, 'scope' | 'scope_id' | 'expires_at'> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // The rule the form was filled from. Until it is the rule the route names, the
   // screen shows the spinner, so Save never sends one rule's values to another.
@@ -55,8 +53,7 @@ function IpAllowlistEditContent() {
   const fillForm = useCallback((ruleId: string, res: IpRule) => {
     setCidr(res.cidr);
     setLabel(res.label ?? '');
-    setDescription(res.description ?? '');
-    setEnabled(res.enabled);
+    setKept({ scope: res.scope, scope_id: res.scope_id, expires_at: res.expires_at });
     setFilledFrom(ruleId);
   }, []);
 
@@ -92,11 +89,7 @@ function IpAllowlistEditContent() {
     try {
       await apiFetch(`${ENT_API}/ip-allowlist/rules/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({
-          label: label.trim() || undefined,
-          description: description.trim() || undefined,
-          enabled,
-        }),
+        body: JSON.stringify({ cidr, label: label.trim(), ...kept }),
       });
       router.back();
     } catch (err: unknown) {
@@ -153,38 +146,6 @@ function IpAllowlistEditContent() {
               onChangeText={setLabel}
               maxLength={200}
             />
-          </GlassCard>
-
-          {/* Description */}
-          <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Description</Text>
-            <TextInput
-              style={[styles.textInput, styles.multilineInput]}
-              placeholder="Optional description for this rule"
-              placeholderTextColor={COLORS.textTertiary}
-              value={description}
-              onChangeText={setDescription}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-              maxLength={500}
-            />
-          </GlassCard>
-
-          {/* Enabled Toggle */}
-          <GlassCard style={styles.section}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Enabled</Text>
-                <Text style={styles.fieldHint}>Toggle this rule on or off</Text>
-              </View>
-              <Switch
-                value={enabled}
-                onValueChange={setEnabled}
-                trackColor={{ false: COLORS.border, true: COLORS.green + '60' }}
-                thumbColor={enabled ? COLORS.green : COLORS.textTertiary}
-              />
-            </View>
           </GlassCard>
 
           {/* Submit Button */}
@@ -253,10 +214,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  multilineInput: {
-    minHeight: 80,
-    paddingTop: SPACING.md,
-  },
 
   /* Read-only field */
   readOnlyField: {
@@ -271,13 +228,6 @@ const styles = StyleSheet.create({
   readOnlyText: {
     color: COLORS.textSecondary,
     fontSize: 15,
-  },
-
-  /* Switch row */
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
   },
 
   /* Submit button */

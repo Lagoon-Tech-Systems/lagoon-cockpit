@@ -9,7 +9,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Switch,
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,8 +45,6 @@ function IpAllowlistCreateContent() {
 
   const [cidr, setCidr] = useState('');
   const [label, setLabel] = useState('');
-  const [description, setDescription] = useState('');
-  const [enabled, setEnabled] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   const canSubmit = cidr.trim().length > 0;
@@ -80,10 +77,8 @@ function IpAllowlistCreateContent() {
     try {
       const body: Record<string, unknown> = {
         cidr: cidr.trim(),
-        enabled,
       };
       if (label.trim()) body.label = label.trim();
-      if (description.trim()) body.description = description.trim();
 
       await apiFetch(`${ENT_API}/ip-allowlist/rules`, {
         method: 'POST',
@@ -147,38 +142,6 @@ function IpAllowlistCreateContent() {
               onChangeText={setLabel}
               maxLength={200}
             />
-          </GlassCard>
-
-          {/* Description */}
-          <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Description</Text>
-            <TextInput
-              style={[styles.textInput, styles.multilineInput]}
-              placeholder="Optional description for this rule"
-              placeholderTextColor={COLORS.textTertiary}
-              value={description}
-              onChangeText={setDescription}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-              maxLength={500}
-            />
-          </GlassCard>
-
-          {/* Enabled Toggle */}
-          <GlassCard style={styles.section}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Enabled</Text>
-                <Text style={styles.fieldHint}>Rule is active immediately after creation</Text>
-              </View>
-              <Switch
-                value={enabled}
-                onValueChange={setEnabled}
-                trackColor={{ false: COLORS.border, true: COLORS.green + '60' }}
-                thumbColor={enabled ? COLORS.green : COLORS.textTertiary}
-              />
-            </View>
           </GlassCard>
 
           {/* Submit Button */}
@@ -253,17 +216,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     borderWidth: 1,
     borderColor: COLORS.border,
-  },
-  multilineInput: {
-    minHeight: 80,
-    paddingTop: SPACING.md,
-  },
-
-  /* Switch row */
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
   },
 
   /* Submit button */

@@ -22,10 +22,8 @@ interface IpRule {
   id: string;
   cidr: string;
   label: string;
-  description?: string;
-  enabled: boolean;
+  enabled: 0 | 1;
   created_at: string;
-  last_matched?: string;
 }
 
 interface IpRulesResponse {

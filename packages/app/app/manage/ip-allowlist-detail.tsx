@@ -25,11 +25,9 @@ interface IpRule {
   id: string;
   cidr: string;
   label: string;
-  description?: string;
-  enabled: boolean;
+  enabled: 0 | 1;
   created_at: string;
   updated_at?: string;
-  last_matched?: string;
 }
 
 /* ---------- Constants ---------- */
@@ -264,12 +262,6 @@ function IpAllowlistDetailContent() {
               <Text style={styles.configLabel}>Label</Text>
               <Text style={styles.configValue}>{rule.label || '—'}</Text>
             </View>
-            {rule.description && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Description</Text>
-                <Text style={styles.configValue}>{rule.description}</Text>
-              </View>
-            )}
             <View style={styles.configRow}>
               <Text style={styles.configLabel}>Created</Text>
               <Text style={styles.configValue}>{formatDateTime(rule.created_at)}</Text>
@@ -278,12 +270,6 @@ function IpAllowlistDetailContent() {
               <View style={styles.configRow}>
                 <Text style={styles.configLabel}>Updated</Text>
                 <Text style={styles.configValue}>{formatDateTime(rule.updated_at)}</Text>
-              </View>
-            )}
-            {rule.last_matched && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Last Matched</Text>
-                <Text style={styles.configValue}>{formatDateTime(rule.last_matched)}</Text>
               </View>
             )}
           </GlassCard>
