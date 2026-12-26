@@ -70,11 +70,11 @@ afterAll(() => {
 });
 
 /** Add a Prometheus at a private address and run its connection test. */
-async function addAndTest() {
+async function addAndTest(url = PRIVATE_PROMETHEUS) {
   const created = await request(app)
     .post("/api/integrations")
     .set("Authorization", `Bearer ${token}`)
-    .send({ adapter: "prometheus", name: "Local Prometheus", config: { url: PRIVATE_PROMETHEUS } });
+    .send({ adapter: "prometheus", name: "Local Prometheus", config: { url } });
   expect(created.status).toBe(201);
   const tested = await request(app)
     .post(`/api/integrations/${created.body.id}/test`)
@@ -101,6 +101,26 @@ test("with the setting on, the source is reached", async () => {
     `${PRIVATE_PROMETHEUS}/-/healthy`,
     expect.objectContaining({ redirect: "error" }),
   );
+});
+
+test.each([
+  ["a link-local address, where cloud metadata lives", "http://169.254.169.254"],
+  ["the IPv6 cloud metadata address", "http://[fd00:ec2::254]"],
+  ["the server's own loopback", "http://127.0.0.1:9090"],
+])("with the setting on, %s stays refused", async (_label, url) => {
+  process.env[SETTING] = "true";
+
+  const tested = await addAndTest(url);
+
+  expect(tested.body.ok).toBe(false);
+  expect(fetchSpy).not.toHaveBeenCalled();
+});
+
+test("a refusal the setting cannot lift does not name the setting", async () => {
+  const tested = await addAndTest("http://169.254.169.254");
+
+  expect(tested.body.ok).toBe(false);
+  expect(tested.body.message).not.toContain(SETTING);
 });
 
 test("the setting does not open webhooks", async () => {
