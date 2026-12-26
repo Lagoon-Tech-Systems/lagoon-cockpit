@@ -73,6 +73,14 @@ test("with one proxy declared, each forwarded address is counted on its own", as
   expect(statuses).toEqual([401, 401, 401, 401, 401, 401]);
 });
 
+test("the server applies the setting, not a fixed number", () => {
+  // The server file starts listeners when it boots, so its one line is read here instead.
+  const server = fs.readFileSync(path.join(__dirname, "../src/index.js"), "utf8");
+  const settings = server.split("\n").filter((line) => line.includes('"trust proxy"'));
+
+  expect(settings.map((line) => line.trim())).toEqual(['app.set("trust proxy", trustProxy());']);
+});
+
 test("a setting that is not a number of proxies stops the start", () => {
   process.env.TRUST_PROXY = "true";
 
