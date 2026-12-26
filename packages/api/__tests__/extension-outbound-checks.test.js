@@ -127,6 +127,38 @@ describe("an uptime check", () => {
   });
 });
 
+describe("an uptime check, on the way to its target", () => {
+  test("does not carry the monitor's headers to another origin", async () => {
+    const created = await post("/uptime/monitors", {
+      name: "api",
+      url: `${PUBLIC}/health`,
+      type: "http",
+      headers: { Authorization: "Bearer monitor-secret" },
+    });
+    global.fetch
+      .mockReset()
+      .mockResolvedValueOnce(redirectTo("http://93.184.216.35/elsewhere"))
+      .mockResolvedValue(new Response("ok", { status: 200 }));
+
+    await post(`/uptime/monitors/${created.body.monitor.id}/check`);
+
+    const [, secondCall] = global.fetch.mock.calls;
+    expect(secondCall[0]).toBe("http://93.184.216.35/elsewhere");
+    expect(JSON.stringify(secondCall[1])).not.toContain("monitor-secret");
+  });
+
+  test("refuses a name that resolves to an inside IPv6 address", async () => {
+    const dns = require("dns");
+    jest.spyOn(dns.promises, "resolve").mockResolvedValue(["93.184.216.34"]);
+    jest.spyOn(dns.promises, "lookup").mockResolvedValue([{ address: "fd00::1", family: 6 }]);
+
+    const res = await post("/uptime/monitors", { name: "named", url: "http://internal.example.test/", type: "http" });
+
+    expect(res.status).toBe(400);
+    jest.restoreAllMocks();
+  });
+});
+
 test("a status page subscriber's webhook does not follow a redirect", async () => {
   const page = await post("/status-pages", { name: "Services" });
   database

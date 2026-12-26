@@ -2,7 +2,7 @@ const express = require("express");
 const crypto = require("crypto");
 const router = express.Router();
 const { requireRole } = require("../helpers/auth");
-const { safeFetch } = require("../../../src/security/url-validator");
+const { validateFetchUrl } = require("../../../src/security/url-validator");
 
 let db = null;
 let services = null;
@@ -280,7 +280,10 @@ async function sendTelegram(config, message) {
 }
 
 async function sendSlack(config, message) {
-  const res = await safeFetch(config.webhook_url, {
+  const check = await validateFetchUrl(config.webhook_url);
+  if (!check.safe) throw new Error(`Slack webhook refused: ${check.error}`);
+
+  const res = await fetch(config.webhook_url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(message),
