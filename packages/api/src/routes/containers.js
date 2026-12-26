@@ -5,7 +5,7 @@ const containers = require("../docker/containers");
 const { execInContainer, isCommandAllowed, getContainerTop } = require("../docker/exec");
 const { requireAuth, requireRole } = require("../auth/middleware");
 const { auditLog } = require("../db/sqlite");
-const { validateContainerId, blockSelfAction, safeError, SELF_HOSTNAME } = require("../middleware");
+const { validateContainerId, blockSelfAction, isSelfContainer, safeError } = require("../middleware");
 const { strictLimiter } = require("../security");
 
 // ── List Containers ──────────────────────────────────────
@@ -200,7 +200,9 @@ router.post("/api/containers/bulk", requireAuth, requireRole("admin", "operator"
     const CONTAINER_ID_RE_LOCAL = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
     for (const id of ids) {
       if (!CONTAINER_ID_RE_LOCAL.test(id)) return res.status(400).json({ error: `Invalid container ID: ${id}` });
-      if (id === SELF_HOSTNAME)
+    }
+    for (const id of ids) {
+      if (await isSelfContainer(id))
         return res.status(403).json({ error: "Cannot perform this action on the Cockpit API container" });
     }
 
