@@ -10,6 +10,8 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const dns = require("dns");
+const https = require("https");
+const { EventEmitter } = require("events");
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cockpit-url-"));
 process.env.API_KEY = "url-test-api-key-" + Date.now();
@@ -52,6 +54,11 @@ const REFUSED = [
   ["link-local IPv6", "http://[fe80::1]/hook"],
   ["loopback mapped into IPv6", "http://[::ffff:127.0.0.1]/hook"],
   ["shared address space", "http://100.64.0.7/hook"],
+  ["loopback in the old IPv4-compatible form", "http://[::127.0.0.1]/hook"],
+  ["loopback through a 6to4 address", "http://[2002:7f00:1::]/hook"],
+  ["the metadata address through NAT64", "http://[64:ff9b::a9fe:a9fe]/hook"],
+  ["site-local IPv6", "http://[fec0::1]/hook"],
+  ["the benchmark range", "http://198.18.0.1/hook"],
   ["a name that resolves to a private address", "http://internal-service/hook"],
   ["a name with one private address among several", "https://two-faced.example.com/hook"],
   ["a name that does not resolve", "https://nowhere.invalid/hook"],
@@ -119,6 +126,47 @@ describe("an integration call", () => {
   test.each(ACCEPTED)("goes out for %s", async (_label, url) => {
     await safeFetch(url);
 
-    expect(fetchSpy).toHaveBeenCalledWith(url, {});
+    expect(fetchSpy).toHaveBeenCalledWith(url, { redirect: "error" });
+  });
+
+  test("does not follow a redirect, which could lead inside", async () => {
+    await safeFetch("https://hooks.example.com/metrics", { headers: { a: "b" } });
+
+    expect(fetchSpy).toHaveBeenCalledWith("https://hooks.example.com/metrics", {
+      headers: { a: "b" },
+      redirect: "error",
+    });
+  });
+});
+
+describe("a stored webhook", () => {
+  /** Stands in for the outgoing request and answers 200. */
+  function answeringRequest() {
+    return jest.spyOn(https, "request").mockImplementation((_options, onResponse) => {
+      const req = new EventEmitter();
+      req.write = () => {};
+      req.end = () => {
+        const res = new EventEmitter();
+        res.resume = () => {};
+        onResponse(res);
+        res.emit("end");
+      };
+      return req;
+    });
+  }
+
+  test("is sent while its name is public, and not once the name points inside", async () => {
+    const created = await createWebhook("https://hooks.example.com/hook");
+    expect(created.status).toBe(201);
+    const outgoing = answeringRequest();
+
+    await webhooks.fireWebhooks("container.down", { name: "db" });
+    expect(outgoing).toHaveBeenCalledTimes(1);
+
+    dns.promises.lookup.mockResolvedValue([{ address: "10.0.0.8", family: 4 }]);
+    await webhooks.fireWebhooks("container.down", { name: "db" });
+    expect(outgoing).toHaveBeenCalledTimes(1);
+
+    webhooks.deleteWebhook(created.body.id);
   });
 });
