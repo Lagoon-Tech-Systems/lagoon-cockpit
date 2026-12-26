@@ -279,6 +279,8 @@ curl -X POST http://localhost:3000/api/integrations \
   -d '{"adapter":"prometheus","name":"My Prom","config":{"url":"http://prometheus:9090"}}'
 ```
 
+Integrations refuse private and internal addresses by default. For a source on the same private network, like the example above, set `INTEGRATIONS_ALLOW_PRIVATE=true`. Webhooks stay closed either way.
+
 ---
 
 ## Prometheus & Grafana

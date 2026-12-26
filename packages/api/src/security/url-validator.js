@@ -43,9 +43,10 @@ function isPrivateIp(ip) {
 /**
  * Validate a URL for safe server-side fetching.
  * @param {string} urlStr - URL to validate
+ * @param {{ allowPrivate?: boolean }} [opts] - allowPrivate skips the address check, not the protocol check
  * @returns {Promise<{ safe: boolean, error?: string }>}
  */
-async function validateFetchUrl(urlStr) {
+async function validateFetchUrl(urlStr, { allowPrivate = false } = {}) {
   let parsed;
   try {
     parsed = new URL(urlStr);
@@ -56,6 +57,8 @@ async function validateFetchUrl(urlStr) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { safe: false, error: `Blocked protocol: ${parsed.protocol}` };
   }
+
+  if (allowPrivate) return { safe: true };
 
   // The parser has already turned forms like 2130706433 or 0x7f.1 into dotted IPv4.
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
@@ -78,13 +81,14 @@ async function validateFetchUrl(urlStr) {
 }
 
 /**
- * Safe fetch wrapper — validates URL before making the request.
- * Drop-in replacement for fetch() with SSRF protection.
+ * The door every integration adapter uses: checks the URL, then fetches it.
  */
 async function safeFetch(urlStr, options = {}) {
-  const result = await validateFetchUrl(urlStr);
+  // An operator whose Prometheus or Grafana runs on the same private network opens this on purpose.
+  const allowPrivate = process.env.INTEGRATIONS_ALLOW_PRIVATE === "true";
+  const result = await validateFetchUrl(urlStr, { allowPrivate });
   if (!result.safe) {
-    throw new Error(`SSRF blocked: ${result.error}`);
+    throw new Error(`SSRF blocked: ${result.error}. Set INTEGRATIONS_ALLOW_PRIVATE=true to allow private addresses.`);
   }
   // A redirect is not followed: its target would not have been checked.
   return fetch(urlStr, { ...options, redirect: "error" });
