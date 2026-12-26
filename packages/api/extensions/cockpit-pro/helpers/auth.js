@@ -1,5 +1,4 @@
-/**
- * Auth helper — re-exports from @cockpit-pro/shared.
- * Pro modules import from here to keep require paths short.
- */
-module.exports = require("../../../shared/src/auth");
+// The role check is the server's own, so the extension loads from this repository alone.
+const { requireRole } = require("../../../src/auth/middleware");
+
+module.exports = { requireRole };
