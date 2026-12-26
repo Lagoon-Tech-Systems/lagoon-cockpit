@@ -8,7 +8,6 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  Switch,
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, Easing } from 'react-native-reanimated';
 import { Stack } from 'expo-router';
@@ -21,27 +20,19 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 
 /* ---------- Types ---------- */
 
-interface EncryptionStatus {
-  enabled: boolean;
-  algorithm: string;
-  key_id?: string;
-  last_rotation?: string;
-  next_rotation?: string;
-}
-
-interface EncryptionConfig {
-  auto_rotate: boolean;
-  rotation_interval_days?: number;
-  algorithm: string;
-}
-
 interface RotationEntry {
   id: string;
-  key_id: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'failed';
   algorithm: string;
-  rotated_at: string;
-  rotated_by?: string;
-  reason?: string;
+  started_at: string;
+  initiated_by: string | null;
+  notes: string | null;
+}
+
+interface EncryptionStatus {
+  sqlcipher_available: boolean;
+  algorithm: string;
+  last_rotation: RotationEntry | null;
 }
 
 interface RotationsResponse {
@@ -51,6 +42,13 @@ interface RotationsResponse {
 /* ---------- Constants ---------- */
 
 const ENT_API = '/api/ext/cockpit-enterprise';
+
+const ROTATION_STATES: Record<RotationEntry['status'], string> = {
+  pending: 'Pending',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  failed: 'Failed',
+};
 
 /* ---------- Staggered Animation ---------- */
 
@@ -78,7 +76,8 @@ function FadeSlideIn({ delay, children }: { delay: number; children: React.React
 /* ---------- Helpers ---------- */
 
 function formatDateTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  // The API sends UTC without a zone, which `new Date` would read as local time.
+  return new Date(`${timestamp.replace(' ', 'T')}Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -91,25 +90,21 @@ function formatDateTime(timestamp: string): string {
 
 function EncryptionContent() {
   const [status, setStatus] = useState<EncryptionStatus | null>(null);
-  const [config, setConfig] = useState<EncryptionConfig | null>(null);
   const [rotations, setRotations] = useState<RotationEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rotating, setRotating] = useState(false);
-  const [updatingConfig, setUpdatingConfig] = useState(false);
 
   const fetchAll = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     setError(null);
     try {
-      const [statusRes, configRes, rotRes] = await Promise.all([
+      const [statusRes, rotRes] = await Promise.all([
         apiFetch<EncryptionStatus>(`${ENT_API}/encryption/status`),
-        apiFetch<EncryptionConfig>(`${ENT_API}/encryption/config`),
         apiFetch<RotationsResponse>(`${ENT_API}/encryption/rotations`),
       ]);
       setStatus(statusRes);
-      setConfig(configRes);
       setRotations(rotRes.rotations ?? []);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to load encryption data');
@@ -131,12 +126,12 @@ function EncryptionContent() {
 
   const handleRotateKey = () => {
     Alert.alert(
-      'Rotate Encryption Key',
-      'This will generate a new encryption key and re-encrypt all data. This may take a few minutes. Continue?',
+      'Queue Key Rotation',
+      'The rotation is recorded now and carried out during the next maintenance window. Continue?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Rotate',
+          text: 'Queue',
           style: 'destructive',
           onPress: async () => {
             setRotating(true);
@@ -153,23 +148,6 @@ function EncryptionContent() {
         },
       ]
     );
-  };
-
-  const handleToggleAutoRotate = async (value: boolean) => {
-    if (!config) return;
-    setUpdatingConfig(true);
-    try {
-      await apiFetch(`${ENT_API}/encryption/config`, {
-        method: 'PUT',
-        body: JSON.stringify({ ...config, auto_rotate: value }),
-      });
-      await fetchAll(false);
-    } catch (err: unknown) {
-      const message = sanitizeErrorMessage(err, 'Failed to update config');
-      Alert.alert('Error', message);
-    } finally {
-      setUpdatingConfig(false);
-    }
   };
 
   /* ---------- Render ---------- */
@@ -235,71 +213,31 @@ function EncryptionContent() {
             <View style={styles.statusHeader}>
               <View style={[
                 styles.statusIndicator,
-                { backgroundColor: status.enabled ? COLORS.green + '20' : COLORS.red + '20' },
+                { backgroundColor: status.sqlcipher_available ? COLORS.green + '20' : COLORS.red + '20' },
               ]}>
                 <Ionicons
-                  name={status.enabled ? 'shield-checkmark' : 'shield-outline'}
+                  name={status.sqlcipher_available ? 'shield-checkmark' : 'shield-outline'}
                   size={32}
-                  color={status.enabled ? COLORS.green : COLORS.red}
+                  color={status.sqlcipher_available ? COLORS.green : COLORS.red}
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[
                   styles.statusText,
-                  { color: status.enabled ? COLORS.green : COLORS.red },
+                  { color: status.sqlcipher_available ? COLORS.green : COLORS.red },
                 ]}>
-                  {status.enabled ? 'Encryption Active' : 'Encryption Disabled'}
+                  {status.sqlcipher_available ? 'Encryption Active' : 'Encryption Disabled'}
                 </Text>
                 <Text style={styles.algorithmText}>{status.algorithm}</Text>
               </View>
             </View>
 
-            <View style={styles.configRow}>
-              <Text style={styles.configLabel}>Key ID</Text>
-              <Text style={styles.configValue}>{status.key_id ?? '—'}</Text>
-            </View>
             {status.last_rotation && (
               <View style={styles.configRow}>
                 <Text style={styles.configLabel}>Last Rotation</Text>
-                <Text style={styles.configValue}>{formatDateTime(status.last_rotation)}</Text>
-              </View>
-            )}
-            {status.next_rotation && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Next Rotation</Text>
-                <Text style={styles.configValue}>{formatDateTime(status.next_rotation)}</Text>
-              </View>
-            )}
-          </GlassCard>
-        </FadeSlideIn>
-      )}
-
-      {/* Config Card */}
-      {config && (
-        <FadeSlideIn delay={100}>
-          <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Configuration</Text>
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>Auto-Rotate Keys</Text>
-                <Text style={styles.switchHint}>
-                  Automatically rotate encryption keys on a schedule
+                <Text style={styles.configValue}>
+                  {formatDateTime(status.last_rotation.started_at)} ({ROTATION_STATES[status.last_rotation.status].toLowerCase()})
                 </Text>
-              </View>
-              <Switch
-                value={config.auto_rotate}
-                onValueChange={handleToggleAutoRotate}
-                disabled={updatingConfig}
-                trackColor={{ false: COLORS.border, true: COLORS.green + '60' }}
-                thumbColor={config.auto_rotate ? COLORS.green : COLORS.textTertiary}
-              />
-            </View>
-
-            {config.rotation_interval_days && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Rotation Interval</Text>
-                <Text style={styles.configValue}>{config.rotation_interval_days} days</Text>
               </View>
             )}
           </GlassCard>
@@ -320,7 +258,7 @@ function EncryptionContent() {
             <Ionicons name="refresh" size={20} color={COLORS.buttonPrimaryText} />
           )}
           <Text style={styles.rotateBtnText}>
-            {rotating ? 'Rotating...' : 'Rotate Key Now'}
+            {rotating ? 'Queuing...' : 'Queue Key Rotation'}
           </Text>
         </TouchableOpacity>
       </FadeSlideIn>
@@ -348,16 +286,17 @@ function EncryptionContent() {
                 <View style={styles.rotationHeader}>
                   <Ionicons name="key-outline" size={16} color={COLORS.indigo} />
                   <Text style={styles.rotationKeyId} numberOfLines={1}>
-                    {rotation.key_id}
+                    {ROTATION_STATES[rotation.status]}
                   </Text>
                 </View>
                 <View style={styles.rotationDetails}>
                   <Text style={styles.rotationAlgorithm}>{rotation.algorithm}</Text>
-                  <Text style={styles.rotationTime}>{formatDateTime(rotation.rotated_at)}</Text>
+                  <Text style={styles.rotationTime}>{formatDateTime(rotation.started_at)}</Text>
                 </View>
-                {rotation.rotated_by && (
-                  <Text style={styles.rotationBy}>by {rotation.rotated_by}</Text>
+                {rotation.initiated_by && (
+                  <Text style={styles.rotationBy}>by {rotation.initiated_by}</Text>
                 )}
+                {rotation.notes && <Text style={styles.rotationBy}>{rotation.notes}</Text>}
               </View>
             ))
           )}
@@ -444,22 +383,6 @@ const styles = StyleSheet.create({
   },
 
   /* Switch row */
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: SPACING.sm,
-  },
-  switchLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  switchHint: {
-    color: COLORS.textTertiary,
-    fontSize: 12,
-    marginTop: 2,
-  },
 
   /* Rotate button */
   rotateBtn: {
