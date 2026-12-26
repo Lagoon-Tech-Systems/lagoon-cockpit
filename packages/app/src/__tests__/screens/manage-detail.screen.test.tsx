@@ -69,11 +69,12 @@ const cases: ScreenCase[] = [
     answers: (id, w) => ({
       [`${ENT}/compliance/logs/${id}`]: {
         id,
-        event_type: `${w}_login`,
-        actor: `${w} actor`,
+        action: `${w}_login`,
+        actor_id: `${w} actor`,
         severity: 'info',
-        timestamp: CREATED,
-        message: `${w} message`,
+        timestamp: '2026-12-10 10:00:00.000',
+        detail: `${w} message`,
+        metadata: '{}',
       },
     }),
   },
