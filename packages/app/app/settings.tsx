@@ -117,7 +117,7 @@ export default function SettingsScreen() {
   const [biometricSupported, setBiometricSupported] = useState(false);
   const checkBiometricSupport = useAuthStore((s) => s.checkBiometricSupport);
 
-  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersion = Constants.expoConfig?.version ?? 'unknown';
 
   useEffect(() => {
     checkBiometricSupport().then(setBiometricSupported);
