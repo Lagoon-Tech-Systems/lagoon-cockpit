@@ -338,7 +338,9 @@ See [Quick Start](#quick-start) above.
 
 ## Contributing
 
-We welcome contributions. Please read our [Security Policy](SECURITY.md) before reporting vulnerabilities.
+Bug reports and ideas are welcome as [issues](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit/issues). Code contributions are not accepted for now: a pull request from outside the project will be closed without being merged. To report a vulnerability, follow the [Security Policy](SECURITY.md) and do not open a public issue.
+
+To run the project on your own machine:
 
 ```bash
 # Development setup
