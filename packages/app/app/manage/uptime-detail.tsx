@@ -28,37 +28,27 @@ interface MonitorDetail {
   id: string;
   name: string;
   type: MonitorType;
-  target: string;
+  url: string;
   interval_seconds: number;
-  is_paused: boolean;
-  config: Record<string, unknown> | null;
-  notify_channels: string[] | null;
-  created_at: string;
-  latest_check: {
-    status: CheckStatus;
-    response_time_ms: number | null;
-    status_code: number | null;
-    checked_at: string;
-  } | null;
+  enabled: 0 | 1;
 }
 
 interface Check {
-  id: string;
+  id: number;
   status: CheckStatus;
   response_time_ms: number | null;
   status_code: number | null;
   checked_at: string;
-  error: string | null;
+  error_message: string | null;
 }
 
-interface UptimeStats {
-  uptime_24h: number | null;
-  uptime_7d: number | null;
-  uptime_30d: number | null;
-  avg_response_24h: number | null;
+interface PeriodStats {
+  uptime_percent: number;
+  avg_response_time_ms: number | null;
   total_checks: number;
-  total_incidents: number;
 }
+
+type UptimeStats = Record<'24h' | '7d' | '30d', PeriodStats>;
 
 /* ---------- Constants ---------- */
 
@@ -161,12 +151,12 @@ function UptimeDetailContent() {
   const requestAll = useCallback(
     () =>
       Promise.all([
-        apiFetch<MonitorDetail>(`${PRO_API}/uptime/monitors/${id}`),
-        apiFetch<UptimeStats>(`${PRO_API}/uptime/monitors/${id}/stats`),
+        apiFetch<{ monitor: MonitorDetail }>(`${PRO_API}/uptime/monitors/${id}`),
+        apiFetch<{ stats: UptimeStats }>(`${PRO_API}/uptime/monitors/${id}/stats`),
         apiFetch<{ checks: Check[] }>(`${PRO_API}/uptime/monitors/${id}/checks?limit=20`),
       ]).then(([monitorRes, statsRes, checksRes]) => ({
-        monitor: monitorRes,
-        stats: statsRes,
+        monitor: monitorRes.monitor,
+        stats: statsRes.stats,
         checks: checksRes.checks ?? [],
       })),
     [id],
@@ -190,7 +180,7 @@ function UptimeDetailContent() {
     if (!monitor || !id) return;
     setTogglingPause(true);
     try {
-      const action = monitor.is_paused ? 'resume' : 'pause';
+      const action = monitor.enabled === 0 ? 'resume' : 'pause';
       await apiFetch(`${PRO_API}/uptime/monitors/${id}/${action}`, { method: 'POST' });
       await fetchAll(false);
     } catch (err: unknown) {
@@ -246,13 +236,16 @@ function UptimeDetailContent() {
     if (!monitor) return null;
     const typeColor = TYPE_COLORS[monitor.type];
     const typeIcon = TYPE_ICONS[monitor.type];
-    const checkStatus = monitor.latest_check?.status;
-    const statusColor = monitor.is_paused
+    const isPaused = monitor.enabled === 0;
+    // Checks come newest first.
+    const latestCheck = checks[0];
+    const checkStatus = latestCheck?.status;
+    const statusColor = isPaused
       ? COLORS.textTertiary
       : checkStatus
         ? STATUS_COLORS[checkStatus]
         : COLORS.textTertiary;
-    const statusLabel = monitor.is_paused
+    const statusLabel = isPaused
       ? 'Paused'
       : checkStatus
         ? STATUS_LABELS[checkStatus]
@@ -285,7 +278,7 @@ function UptimeDetailContent() {
             <View style={styles.headerMeta}>
               <View style={styles.metaItem}>
                 <Ionicons name="link-outline" size={14} color={COLORS.textTertiary} />
-                <Text style={styles.metaTextMono} numberOfLines={1}>{monitor.target}</Text>
+                <Text style={styles.metaTextMono} numberOfLines={1}>{monitor.url}</Text>
               </View>
               <View style={styles.metaItem}>
                 <Ionicons name="timer-outline" size={14} color={COLORS.textTertiary} />
@@ -293,11 +286,11 @@ function UptimeDetailContent() {
                   Every {formatInterval(monitor.interval_seconds)}
                 </Text>
               </View>
-              {monitor.latest_check && (
+              {latestCheck && (
                 <View style={styles.metaItem}>
                   <Ionicons name="speedometer-outline" size={14} color={COLORS.textTertiary} />
                   <Text style={styles.metaText}>
-                    {formatResponseTime(monitor.latest_check.response_time_ms)} response
+                    {formatResponseTime(latestCheck.response_time_ms)} response
                   </Text>
                 </View>
               )}
@@ -311,20 +304,20 @@ function UptimeDetailContent() {
             <View style={styles.statsRow}>
               <GlassCard style={styles.statCard}>
                 <Text style={styles.statLabel}>24H</Text>
-                <Text style={[styles.statMetric, { color: getUptimeColor(stats.uptime_24h) }]}>
-                  {formatUptime(stats.uptime_24h)}
+                <Text style={[styles.statMetric, { color: getUptimeColor(stats['24h'].uptime_percent) }]}>
+                  {formatUptime(stats['24h'].uptime_percent)}
                 </Text>
               </GlassCard>
               <GlassCard style={styles.statCard}>
                 <Text style={styles.statLabel}>7D</Text>
-                <Text style={[styles.statMetric, { color: getUptimeColor(stats.uptime_7d) }]}>
-                  {formatUptime(stats.uptime_7d)}
+                <Text style={[styles.statMetric, { color: getUptimeColor(stats['7d'].uptime_percent) }]}>
+                  {formatUptime(stats['7d'].uptime_percent)}
                 </Text>
               </GlassCard>
               <GlassCard style={styles.statCard}>
                 <Text style={styles.statLabel}>30D</Text>
-                <Text style={[styles.statMetric, { color: getUptimeColor(stats.uptime_30d) }]}>
-                  {formatUptime(stats.uptime_30d)}
+                <Text style={[styles.statMetric, { color: getUptimeColor(stats['30d'].uptime_percent) }]}>
+                  {formatUptime(stats['30d'].uptime_percent)}
                 </Text>
               </GlassCard>
             </View>
@@ -339,21 +332,15 @@ function UptimeDetailContent() {
                   <View style={styles.statSecondaryItem}>
                     <Ionicons name="speedometer-outline" size={16} color={COLORS.blue} />
                     <Text style={styles.statSecondaryValue}>
-                      {formatResponseTime(stats.avg_response_24h)}
+                      {formatResponseTime(stats['24h'].avg_response_time_ms)}
                     </Text>
                     <Text style={styles.statSecondaryLabel}>Avg Response (24h)</Text>
                   </View>
                   <View style={styles.statDivider} />
                   <View style={styles.statSecondaryItem}>
                     <Ionicons name="analytics-outline" size={16} color={COLORS.purple} />
-                    <Text style={styles.statSecondaryValue}>{stats.total_checks}</Text>
-                    <Text style={styles.statSecondaryLabel}>Total Checks</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statSecondaryItem}>
-                    <Ionicons name="alert-circle-outline" size={16} color={COLORS.red} />
-                    <Text style={styles.statSecondaryValue}>{stats.total_incidents}</Text>
-                    <Text style={styles.statSecondaryLabel}>Incidents</Text>
+                    <Text style={styles.statSecondaryValue}>{stats['30d'].total_checks}</Text>
+                    <Text style={styles.statSecondaryLabel}>Checks (30d)</Text>
                   </View>
                 </View>
               </GlassCard>
@@ -374,12 +361,12 @@ function UptimeDetailContent() {
               ) : (
                 <>
                   <Ionicons
-                    name={monitor.is_paused ? 'play' : 'pause'}
+                    name={isPaused ? 'play' : 'pause'}
                     size={18}
                     color={COLORS.blue}
                   />
                   <Text style={styles.actionBtnText}>
-                    {monitor.is_paused ? 'Resume' : 'Pause'}
+                    {isPaused ? 'Resume' : 'Pause'}
                   </Text>
                 </>
               )}
@@ -454,9 +441,9 @@ function UptimeDetailContent() {
               {item.status_code !== null && (
                 <Text style={styles.checkMeta}>HTTP {item.status_code}</Text>
               )}
-              {item.error && (
+              {item.error_message && (
                 <Text style={[styles.checkMeta, { color: COLORS.red }]} numberOfLines={1}>
-                  {item.error}
+                  {item.error_message}
                 </Text>
               )}
             </View>
@@ -514,7 +501,7 @@ function UptimeDetailContent() {
         <FlatList
           data={checks}
           renderItem={renderCheck}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.contentList}
           ListHeaderComponent={renderHeader}
           ListEmptyComponent={
