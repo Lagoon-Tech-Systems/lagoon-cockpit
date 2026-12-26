@@ -5,7 +5,7 @@ const containers = require("../docker/containers");
 const { execInContainer, isCommandAllowed, getContainerTop } = require("../docker/exec");
 const { requireAuth, requireRole } = require("../auth/middleware");
 const { auditLog } = require("../db/sqlite");
-const { validateContainerId, blockSelfAction, isSelfContainer, safeError } = require("../middleware");
+const { validateContainerId, blockSelfAction, safeError } = require("../middleware");
 const { strictLimiter } = require("../security");
 
 // ── List Containers ──────────────────────────────────────
@@ -202,8 +202,7 @@ router.post("/api/containers/bulk", requireAuth, requireRole("admin", "operator"
       if (!CONTAINER_ID_RE_LOCAL.test(id)) return res.status(400).json({ error: `Invalid container ID: ${id}` });
     }
     for (const id of ids) {
-      if (await isSelfContainer(id))
-        return res.status(403).json({ error: "Cannot perform this action on the Cockpit API container" });
+      if (await containers.isSelfContainer(id)) return res.status(403).json({ error: containers.SELF_ACTION_REFUSED });
     }
 
     const results = await Promise.allSettled(ids.map((id) => containers[`${action}Container`](id)));
