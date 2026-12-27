@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import RolesScreen from '../../../app/manage/roles';
 import RolesCreateScreen from '../../../app/manage/roles-create';
@@ -89,6 +90,18 @@ describe('role form', () => {
       'sso:read',
     ]);
   });
+
+  it('keeps the priority of the role it edits', async () => {
+    mockParams = { id: 'r1' };
+    mockApiFetch.mockResolvedValue({ ...ROLE, priority: 40 });
+    await render(<RolesCreateScreen />);
+
+    await screen.findByDisplayValue('Operator');
+    await fireEvent.press(screen.getByText('Save Changes'));
+
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(sentBody('PUT').priority).toBe(40);
+  });
 });
 
 describe('role detail', () => {
@@ -116,6 +129,20 @@ describe('role detail', () => {
     await fireEvent.press(screen.getByLabelText('Assign user'));
 
     await waitFor(() => expect(sentBody('POST')).toEqual({ user_id: '8' }));
+  });
+});
+
+describe('role delete', () => {
+  it('says that a role with users cannot be deleted', async () => {
+    mockParams = { id: 'r1' };
+    answer({ [`${ENT}/roles/r1`]: ROLE, [`${ENT}/roles/r1/users`]: USERS });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<RolesDetailScreen />);
+
+    await fireEvent.press(await screen.findByText('Delete Role'));
+
+    expect(alert.mock.calls[0][1]).toBe('Delete this role? A role that still has users cannot be deleted: remove them first.');
+    alert.mockRestore();
   });
 });
 

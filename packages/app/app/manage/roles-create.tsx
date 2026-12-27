@@ -25,6 +25,7 @@ interface CustomRole {
   id: string;
   name: string;
   description: string | null;
+  priority: number;
   permissions: Record<string, string[]>;
 }
 
@@ -100,6 +101,8 @@ function RolesCreateContent() {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  // The form has no priority field; an edit sends back the one the role has.
+  const [priority, setPriority] = useState(0);
   const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
@@ -112,6 +115,7 @@ function RolesCreateContent() {
       .then((r) => {
         setName(r.name);
         setDescription(r.description ?? '');
+        setPriority(r.priority);
         // Pairs no checkbox stands for stay in the set, so saving keeps them.
         setSelectedPermissions(
           new Set(
@@ -157,6 +161,7 @@ function RolesCreateContent() {
     try {
       const body: Record<string, unknown> = {
         name: name.trim(),
+        priority,
         permissions: groupByResource(selectedPermissions),
       };
       if (description.trim()) body.description = description.trim();

@@ -153,7 +153,7 @@ function RolesDetailContent() {
   const handleDelete = () => {
     Alert.alert(
       'Delete Role',
-      'Are you sure you want to delete this role? All user assignments will be removed. This action cannot be undone.',
+      'Delete this role? A role that still has users cannot be deleted: remove them first.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
