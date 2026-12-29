@@ -25,20 +25,20 @@ interface Channel {
   name: string;
   platform: 'telegram' | 'slack';
   config: Record<string, unknown>;
-  subscribed_events: string[];
+  events: string[];
   enabled: boolean;
   created_at: string;
 }
 
 interface Message {
-  id: string;
+  id: number;
   channel_id: string;
   channel_name?: string;
   event_type: string;
   payload: Record<string, unknown> | null;
   status: 'sent' | 'failed';
   error: string | null;
-  created_at: string;
+  sent_at: string;
 }
 
 /* ---------- constants ---------- */
@@ -59,9 +59,10 @@ const EVENT_STATUS_COLORS: Record<string, { bg: string; text: string }> = {
 
 /* ---------- helpers ---------- */
 
+// The API sends UTC without a zone, which `new Date` would read as local time.
 function formatRelativeTime(timestamp: string): string {
   const now = Date.now();
-  const then = new Date(timestamp).getTime();
+  const then = new Date(`${timestamp.replace(' ', 'T')}Z`).getTime();
   const diffMs = now - then;
 
   if (diffMs < 0) return 'just now';
@@ -78,7 +79,7 @@ function formatRelativeTime(timestamp: string): string {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} day${days > 1 ? 's' : ''} ago`;
 
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  return new Date(then).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
@@ -150,35 +151,22 @@ function ChatOpsContent() {
   const fetchData = useCallback(async () => {
     try {
       setError(null);
-      const [channelsRes, messagesRes] = await Promise.all([
-        apiFetch<{ channels: Channel[] }>(`${PRO_API}/chatops/channels`),
-        /* Fetch recent messages across all channels — grab the first channel's messages
-           or use a general endpoint. We'll fetch per-channel and merge. */
-        apiFetch<{ channels: Channel[] }>(`${PRO_API}/chatops/channels`).then(async (res) => {
-          const allMessages: Message[] = [];
-          const chans = res.channels ?? [];
-          /* Fetch last 10 messages per channel (max 5 channels to limit requests) */
-          const toFetch = chans.slice(0, 5);
-          const results = await Promise.allSettled(
-            toFetch.map((ch) =>
-              apiFetch<{ messages: Message[] }>(
-                `${PRO_API}/chatops/channels/${ch.id}/messages?limit=10`
-              ).then((r) =>
-                (r.messages ?? []).map((m) => ({ ...m, channel_name: ch.name }))
-              )
-            )
-          );
-          results.forEach((r) => {
-            if (r.status === 'fulfilled') allMessages.push(...r.value);
-          });
-          allMessages.sort(
-            (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-          );
-          return allMessages;
-        }),
-      ]);
-      setChannels(channelsRes.channels ?? []);
-      setMessages(messagesRes);
+      const channelsRes = await apiFetch<{ channels: Channel[] }>(`${PRO_API}/chatops/channels`);
+      const chans = channelsRes.channels ?? [];
+      /* Fetch last 10 messages per channel (max 5 channels to limit requests) */
+      const results = await Promise.allSettled(
+        chans.slice(0, 5).map((ch) =>
+          apiFetch<{ messages: Message[] }>(
+            `${PRO_API}/chatops/channels/${ch.id}/messages?limit=10`
+          ).then((r) =>
+            (r.messages ?? []).map((m) => ({ ...m, channel_name: ch.name }))
+          )
+        )
+      );
+      const allMessages = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      allMessages.sort((a, b) => b.sent_at.localeCompare(a.sent_at));
+      setChannels(chans);
+      setMessages(allMessages);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -400,11 +388,11 @@ function ChatOpsContent() {
                               </View>
 
                               {/* Event count */}
-                              {channel.subscribed_events?.length > 0 && (
+                              {channel.events.length > 0 && (
                                 <View style={styles.eventCountBadge}>
                                   <Text style={styles.eventCountText}>
-                                    {channel.subscribed_events.length} event
-                                    {channel.subscribed_events.length !== 1 ? 's' : ''}
+                                    {channel.events.length} event
+                                    {channel.events.length !== 1 ? 's' : ''}
                                   </Text>
                                 </View>
                               )}
@@ -515,7 +503,7 @@ function ChatOpsContent() {
                             color={COLORS.textTertiary}
                           />
                           <Text style={styles.messageTime}>
-                            {formatRelativeTime(msg.created_at)}
+                            {formatRelativeTime(msg.sent_at)}
                           </Text>
                         </View>
                       </View>
