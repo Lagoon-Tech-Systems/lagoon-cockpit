@@ -283,7 +283,7 @@ curl -X POST http://localhost:3000/api/integrations \
 
 ## Prometheus & Grafana
 
-Cockpit exports 37+ metrics at `/metrics` for Prometheus scraping:
+Cockpit exports 37+ metrics at `/metrics` for Prometheus scraping. Set `METRICS_TOKEN` first: the endpoint refuses every caller until it is set.
 
 ```yaml
 - job_name: 'cockpit'
