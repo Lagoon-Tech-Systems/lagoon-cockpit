@@ -15,7 +15,9 @@ jest.mock("../extensions/cockpit-pro/helpers/auth", () => ({
 
 const chatops = require("../extensions/cockpit-pro/chatops/routes");
 
-const SLACK = { webhook_url: "https://hooks.slack.example.test/T/B/x" };
+// A public address written as a number: the route checks the address before it
+// sends, and a name would need a lookup.
+const SLACK = { webhook_url: "https://93.184.216.34/T/B/x" };
 
 let app;
 let db;
