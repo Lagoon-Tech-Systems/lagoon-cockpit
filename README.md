@@ -82,8 +82,8 @@ You need a Linux server with Docker and `openssl`. Run these commands on the ser
 # 1. Build the image from the source
 docker build -t lagoon-cockpit "https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git#main:packages/api"
 
-# 2. Create the keys, in a file only you can read (once: running it again replaces them)
-(umask 077; printf 'API_KEY=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > cockpit.env)
+# 2. Create the keys, in a file only you can read. An existing file is left as it is
+test -e cockpit.env || (umask 077; printf 'API_KEY=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > cockpit.env)
 
 # 3. Start Cockpit, reachable from this server only
 docker run -d \
@@ -105,14 +105,25 @@ npx lagoon-cockpit-cli connect http://127.0.0.1:3000 "$(sed -n 's/^API_KEY=//p' 
 npx lagoon-cockpit-cli overview
 ```
 
+Keep `cockpit.env`. Its `JWT_SECRET` also encrypts the integration settings that Cockpit saves, so those cannot be read with a new one.
+
 ### Connect your phone
 
 **Cockpit controls Docker, so whoever signs in to it can control the server. Do not publish port 3000 on a public address.** Docker can open a published port even when a firewall such as `ufw` blocks it. Use one of these:
 
-- **A private network** (Tailscale or WireGuard, for example), with the server and the phone on it. In step 3, replace `127.0.0.1` in the `-p` line with the server's private address. In the app, connect to `http://<private address>:3000`.
-- **An HTTPS reverse proxy** on the same server that forwards to `127.0.0.1:3000`. In the app, connect to its `https://` address.
+- **A private network** (Tailscale or WireGuard, for example), with the server and the phone on it. Remove the container with `docker rm -f cockpit`, then run step 3 again with the server's private address in place of `127.0.0.1` in the `-p` line. In the Android app, connect to `http://<private address>:3000`. A page opened over `https://` in a browser cannot use this address.
+- **An HTTPS reverse proxy** installed on the server itself, which forwards to `127.0.0.1:3000`. Add `TRUST_PROXY=1` to `cockpit.env`, remove the container with `docker rm -f cockpit` and run step 3 again. In the app, connect to the proxy's `https://` address.
 
-The key to enter in the app is the `API_KEY` value in `cockpit.env`.
+The key to enter in the app is the `API_KEY` value in `cockpit.env`. Removing the container does not remove its data, which is in the `cockpit_data` volume.
+
+### Update
+
+```bash
+docker build --pull --no-cache -t lagoon-cockpit "https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git#main:packages/api"
+docker rm -f cockpit
+```
+
+Then run step 3 again, with the address you chose.
 
 ---
 
@@ -205,7 +216,7 @@ See [SECURITY.md](SECURITY.md) for the full security architecture.
 
 ### Docker Compose
 
-Use this in place of step 3 of the [Quick Start](#quick-start), in the folder that holds `cockpit.env`. The same rule applies to the address under `ports`: loopback or private, never public.
+Use this in place of step 3 of the [Quick Start](#quick-start), in the folder that holds `cockpit.env`. If you already ran step 3, remove that container first with `docker rm -f cockpit`: the data stays, and Compose uses the same volume. The same rule applies to the address under `ports`: loopback or private, never public.
 
 ```yaml
 services:
@@ -230,6 +241,7 @@ services:
 
 volumes:
   cockpit_data:
+    name: cockpit_data
 ```
 
 ### Running a Given Commit
