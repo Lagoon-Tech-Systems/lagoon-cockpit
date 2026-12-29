@@ -125,6 +125,8 @@ docker rm -f cockpit
 
 Then run step 3 again, with the address you chose.
 
+With [Docker Compose](#docker-compose), run `docker compose up -d` in place of `docker rm` and step 3. The same command applies a change to `cockpit.env` or to the address.
+
 ---
 
 ## Features
