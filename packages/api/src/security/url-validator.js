@@ -35,6 +35,25 @@ for (const [subnet, prefix] of [
   blocked.addSubnet(subnet, prefix, "ipv6");
 }
 
+// What the private-address setting opens: a network an operator runs. Loopback, link-local
+// and the rest of the list above stay closed.
+const privateNetworks = new net.BlockList();
+privateNetworks.addSubnet("10.0.0.0", 8, "ipv4");
+privateNetworks.addSubnet("100.64.0.0", 10, "ipv4");
+privateNetworks.addSubnet("172.16.0.0", 12, "ipv4");
+privateNetworks.addSubnet("192.168.0.0", 16, "ipv4");
+privateNetworks.addSubnet("fc00::", 7, "ipv6");
+// Cloud metadata addresses that sit inside those ranges are never opened.
+const cloudMetadata = new net.BlockList();
+cloudMetadata.addAddress("100.100.100.200", "ipv4");
+cloudMetadata.addSubnet("fd00:ec2::", 32, "ipv6");
+cloudMetadata.addAddress("fd20:ce::254", "ipv6");
+
+function isPrivateNetwork(ip) {
+  const family = net.isIPv6(ip) ? "ipv6" : "ipv4";
+  return privateNetworks.check(ip, family) && !cloudMetadata.check(ip, family);
+}
+
 /** True for an address the server must not call. An IPv4 address mapped into IPv6 is judged as IPv4. */
 function isPrivateIp(ip) {
   return blocked.check(ip, net.isIPv6(ip) ? "ipv6" : "ipv4");
@@ -43,9 +62,10 @@ function isPrivateIp(ip) {
 /**
  * Validate a URL for safe server-side fetching.
  * @param {string} urlStr - URL to validate
- * @returns {Promise<{ safe: boolean, error?: string }>}
+ * @param {{ allowPrivate?: boolean }} [opts] - allowPrivate opens private networks only
+ * @returns {Promise<{ safe: boolean, error?: string, privateNetwork?: boolean }>} privateNetwork: allowPrivate would lift the refusal
  */
-async function validateFetchUrl(urlStr) {
+async function validateFetchUrl(urlStr, { allowPrivate = false } = {}) {
   let parsed;
   try {
     parsed = new URL(urlStr);
@@ -60,8 +80,12 @@ async function validateFetchUrl(urlStr) {
   // The parser has already turned forms like 2130706433 or 0x7f.1 into dotted IPv4.
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
 
+  const refused = (ip) => isPrivateIp(ip) && !(allowPrivate && isPrivateNetwork(ip));
+
   if (net.isIP(hostname)) {
-    return isPrivateIp(hostname) ? { safe: false, error: "Blocked: private/internal IP address" } : { safe: true };
+    return refused(hostname)
+      ? { safe: false, error: "Blocked: private/internal IP address", privateNetwork: isPrivateNetwork(hostname) }
+      : { safe: true };
   }
 
   let addresses;
@@ -70,21 +94,27 @@ async function validateFetchUrl(urlStr) {
   } catch {
     return { safe: false, error: `DNS resolution failed for ${hostname}` };
   }
-  const inside = addresses.find((a) => isPrivateIp(a.address));
+  const inside = addresses.find((a) => refused(a.address));
   if (inside) {
-    return { safe: false, error: `Blocked: ${hostname} resolves to private IP ${inside.address}` };
+    return {
+      safe: false,
+      error: `Blocked: ${hostname} resolves to private IP ${inside.address}`,
+      privateNetwork: isPrivateNetwork(inside.address),
+    };
   }
   return { safe: true };
 }
 
 /**
- * Safe fetch wrapper — validates URL before making the request.
- * Drop-in replacement for fetch() with SSRF protection.
+ * The door every integration adapter uses: checks the URL, then fetches it.
  */
 async function safeFetch(urlStr, options = {}) {
-  const result = await validateFetchUrl(urlStr);
+  // An operator whose Prometheus or Grafana runs on the same private network opens this on purpose.
+  const allowPrivate = process.env.INTEGRATIONS_ALLOW_PRIVATE === "true";
+  const result = await validateFetchUrl(urlStr, { allowPrivate });
   if (!result.safe) {
-    throw new Error(`SSRF blocked: ${result.error}`);
+    const hint = result.privateNetwork ? ". Set INTEGRATIONS_ALLOW_PRIVATE=true to allow private addresses." : "";
+    throw new Error(`SSRF blocked: ${result.error}${hint}`);
   }
   // A redirect is not followed: its target would not have been checked.
   return fetch(urlStr, { ...options, redirect: "error" });
