@@ -133,6 +133,10 @@ function createScopedDb(db, extName) {
       validateExtSql(sql, prefix);
       return db.prepare(sql);
     },
+    // Statements inside the function still go through prepare and exec above.
+    transaction(fn) {
+      return db.transaction(fn);
+    },
   };
 }
 

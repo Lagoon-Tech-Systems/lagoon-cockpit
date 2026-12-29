@@ -82,6 +82,29 @@ test("an Enterprise route answers an Enterprise licence", async () => {
   expect(res.status).toBe(200);
 });
 
+function post(route, edition, body) {
+  app.locals.edition = { name: edition };
+  return request(app).post(route).set("Authorization", `Bearer ${token}`).send(body);
+}
+
+// Both routes write several rows in one transaction.
+test("a Pro route that writes saves what it was sent", async () => {
+  const res = await post("/api/ext/cockpit-pro/incidents", "pro", { title: "Disk full", severity: "high" });
+
+  expect(res.status).toBe(201);
+  expect(res.body.title).toBe("Disk full");
+});
+
+test("an Enterprise route that writes saves what it was sent", async () => {
+  const res = await post("/api/ext/cockpit-enterprise/roles", "enterprise", {
+    name: "release-manager",
+    permissions: [{ resource: "containers", actions: ["read"] }],
+  });
+
+  expect(res.status).toBe(201);
+  expect(res.body.name).toBe("release-manager");
+});
+
 test.each([
   ["a Pro route", PRO_ROUTE, "pro"],
   ["an Enterprise route", ENTERPRISE_ROUTE, "enterprise"],
