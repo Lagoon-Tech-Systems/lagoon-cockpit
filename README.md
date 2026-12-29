@@ -312,16 +312,6 @@ Cockpit exports 37+ metrics at `/metrics` for Prometheus scraping. Set `METRICS_
 
 ## Install
 
-### PWA (Any Device)
-
-Visit **[app.lagoontechsystems.com](https://app.lagoontechsystems.com)** in your mobile browser.
-
-- **Android**: Tap the menu → **"Add to Home Screen"**
-- **iOS**: Tap the share button → **"Add to Home Screen"**
-- **Desktop**: Click the install icon in the address bar
-
-Works offline after first load. No app store needed.
-
 ### Android APK
 
 Download the latest APK from [GitHub Releases](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit/releases/latest).
