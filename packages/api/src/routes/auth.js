@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { authenticateWithKey } = require("../auth/keys");
 const { authenticateWithCredentials, createUser, listUsers, deleteUser, updateUserRole } = require("../auth/users");
-const { signAccessToken, generateRefreshToken, validateRefreshToken } = require("../auth/jwt");
+const { signAccessToken, generateRefreshToken, validateRefreshToken, revokeUserTokens } = require("../auth/jwt");
 const {
   requireAuth,
   requireRole,
@@ -107,6 +107,7 @@ router.delete("/auth/users/:id", requireAuth, requireRole("admin"), (req, res) =
     if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: "Invalid user ID" });
     if (id === req.user.id) return res.status(400).json({ error: "Cannot delete your own account" });
     deleteUser(id);
+    revokeUserTokens(id);
     auditLog(req.user.id, "user.delete", req.params.id);
     res.json({ ok: true });
   } catch (err) {
@@ -120,6 +121,8 @@ router.put("/auth/users/:id/role", requireAuth, requireRole("admin"), (req, res)
     const id = parseInt(req.params.id, 10);
     if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: "Invalid user ID" });
     updateUserRole(id, req.body.role);
+    // A refresh token stores the role it was issued with, so the old ones go.
+    revokeUserTokens(id);
     auditLog(req.user.id, "user.role", req.params.id, `New role: ${req.body.role}`);
     res.json({ ok: true });
   } catch (err) {
