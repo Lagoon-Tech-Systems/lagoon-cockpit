@@ -8,7 +8,7 @@ const express = require("express");
 const request = require("supertest");
 const Database = require("better-sqlite3");
 
-// The role helper re-exports a file that is not part of this repository.
+// These tests pin the fields the routes read and answer with, not who may call them.
 jest.mock("../extensions/cockpit-enterprise/helpers/auth", () => ({
   requireRole: () => (req, res, next) => next(),
 }));
