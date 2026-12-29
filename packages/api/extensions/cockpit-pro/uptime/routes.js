@@ -6,6 +6,7 @@ const { URL } = require("url");
 
 const router = express.Router();
 const { requireRole } = require("../helpers/auth");
+const { isPrivateIp } = require("../../../src/security/url-validator");
 
 let db = null;
 let services = null;
@@ -111,7 +112,7 @@ async function probeHTTP(monitor, start) {
       opts.body = monitor.body;
     }
 
-    const resp = await fetch(monitor.url, opts);
+    const resp = await fetchCheckingEachHop(monitor.url, opts);
     const responseTime = Date.now() - start;
 
     clearTimeout(timer);
@@ -385,21 +386,6 @@ function validateURL(url) {
   }
 }
 
-function isPrivateIP(ip) {
-  const parts = ip.split('.').map(Number);
-  if (parts.length === 4) {
-    if (parts[0] === 10) return true;
-    if (parts[0] === 127) return true;
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    if (parts[0] === 0) return true;
-  }
-  if (ip === "::1" || ip === "::") return true;
-  if (ip.startsWith("fd") || ip.startsWith("fc")) return true;
-  return false;
-}
-
 async function validateTargetUrl(urlStr) {
   let parsed;
   try {
@@ -410,18 +396,34 @@ async function validateTargetUrl(urlStr) {
     parsed = { hostname: parts[0] };
   }
   const hostname = parsed.hostname;
+  if (!hostname) throw new Error("Target has no host");
 
   // Direct IP check
   if (net.isIP(hostname)) {
-    if (isPrivateIP(hostname)) throw new Error("Target resolves to private IP");
+    if (isPrivateIp(hostname)) throw new Error("Target resolves to private IP");
     return;
   }
 
   // DNS resolution check
-  const addresses = await dns.promises.resolve(hostname);
-  for (const addr of addresses) {
-    if (isPrivateIP(addr)) throw new Error("Target resolves to private IP");
+  // lookup is what the request itself uses, and it returns IPv4 and IPv6 addresses.
+  const addresses = await dns.promises.lookup(hostname, { all: true });
+  if (addresses.length === 0) throw new Error("Target does not resolve");
+  for (const { address } of addresses) {
+    if (isPrivateIp(address)) throw new Error("Target resolves to private IP");
   }
+}
+
+// Redirects are followed by hand, so that every address on the way passes the check.
+async function fetchCheckingEachHop(url, opts, hopsLeft = 5) {
+  await validateTargetUrl(url);
+  const resp = await fetch(url, { ...opts, redirect: "manual" });
+  const location = resp.headers.get("location");
+  if (resp.status < 300 || resp.status >= 400 || !location) return resp;
+  if (hopsLeft === 0) throw new Error("Too many redirects");
+  const next = new URL(location, url);
+  // Another origin gets a plain GET: the monitor's headers and body were meant for the first one.
+  const nextOpts = next.origin === new URL(url).origin ? opts : { signal: opts.signal };
+  return fetchCheckingEachHop(next.href, nextOpts, hopsLeft - 1);
 }
 
 function getMonitorOrFail(id, res) {
