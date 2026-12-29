@@ -124,7 +124,14 @@ const cases: ScreenCase[] = [
     name: 'mTLS agent',
     Screen: MtlsDetailScreen,
     answers: (id, w) => ({
-      [`${ENT}/mtls/agents/${id}`]: { id, name: `${w} agent`, enabled: true, status: 'active', created_at: CREATED },
+      [`${ENT}/mtls/agents/${id}`]: {
+        id,
+        hostname: `${w} agent`,
+        cert_fingerprint: 'ab12',
+        enabled: 1,
+        last_seen_at: null,
+        created_at: CREATED,
+      },
     }),
   },
   {

@@ -20,19 +20,17 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 
 interface CertificateAuthority {
   id: string;
-  subject: string;
-  issuer?: string;
-  not_after: string;
+  name: string;
+  subject: string | null;
   created_at: string;
 }
 
 interface MtlsAgent {
   id: string;
-  name: string;
-  fingerprint?: string;
-  enabled: boolean;
-  last_seen?: string;
-  status: string;
+  hostname: string;
+  cert_fingerprint: string;
+  enabled: 0 | 1;
+  last_seen_at: string | null;
 }
 
 interface CaListResponse {
@@ -48,12 +46,6 @@ interface AgentListResponse {
 const ENT_API = '/api/ext/cockpit-enterprise';
 
 type TabKey = 'cas' | 'agents';
-
-const STATUS_COLORS: Record<string, string> = {
-  active: COLORS.green,
-  inactive: COLORS.textTertiary,
-  revoked: COLORS.red,
-};
 
 /* ---------- Staggered Animation ---------- */
 
@@ -80,16 +72,9 @@ function FadeSlideIn({ delay, children }: { delay: number; children: React.React
 
 /* ---------- Helpers ---------- */
 
-function formatDate(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
 function formatDateTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  // The API sends UTC without a zone, which `new Date` would read as local time.
+  return new Date(`${timestamp.replace(' ', 'T')}Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -140,42 +125,26 @@ function MtlsListContent() {
     fetchData();
   };
 
-  const renderCa = ({ item, index }: { item: CertificateAuthority; index: number }) => {
-    const isExpired = new Date(item.not_after) < new Date();
-    return (
-      <FadeSlideIn delay={index * 50}>
-        <View style={styles.card}>
-          <View style={styles.cardBody}>
-            <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardName} numberOfLines={1}>
-                {item.subject}
-              </Text>
-              <View style={[
-                styles.badge,
-                {
-                  backgroundColor: (isExpired ? COLORS.red : COLORS.green) + '20',
-                  borderColor: isExpired ? COLORS.red : COLORS.green,
-                },
-              ]}>
-                <Text style={[styles.badgeText, { color: isExpired ? COLORS.red : COLORS.green }]}>
-                  {isExpired ? 'EXPIRED' : 'VALID'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.statusRow}>
-              <Ionicons name="calendar-outline" size={12} color={COLORS.textTertiary} />
-              <Text style={styles.dateText}>
-                Expires {formatDate(item.not_after)}
-              </Text>
-            </View>
+  const renderCa = ({ item, index }: { item: CertificateAuthority; index: number }) => (
+    <FadeSlideIn delay={index * 50}>
+      <View style={styles.card}>
+        <View style={styles.cardBody}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={styles.cardName} numberOfLines={1}>
+              {item.name}
+            </Text>
           </View>
+          {item.subject && (
+            <View style={styles.statusRow}>
+              <Text style={styles.dateText}>{item.subject}</Text>
+            </View>
+          )}
         </View>
-      </FadeSlideIn>
-    );
-  };
+      </View>
+    </FadeSlideIn>
+  );
 
   const renderAgent = ({ item, index }: { item: MtlsAgent; index: number }) => {
-    const statusColor = STATUS_COLORS[item.status] ?? COLORS.textTertiary;
     return (
       <FadeSlideIn delay={index * 50}>
         <TouchableOpacity
@@ -186,20 +155,12 @@ function MtlsListContent() {
           <View style={styles.cardBody}>
             <View style={styles.cardHeaderRow}>
               <Text style={styles.cardName} numberOfLines={1}>
-                {item.name}
+                {item.hostname}
               </Text>
-              <View style={[
-                styles.badge,
-                {
-                  backgroundColor: statusColor + '20',
-                  borderColor: statusColor,
-                },
-              ]}>
-                <Text style={[styles.badgeText, { color: statusColor }]}>
-                  {item.status.toUpperCase()}
-                </Text>
-              </View>
             </View>
+            <Text style={styles.dateText} numberOfLines={1}>
+              {item.cert_fingerprint}
+            </Text>
             <View style={styles.statusRow}>
               <View style={[
                 styles.enabledDot,
@@ -212,9 +173,9 @@ function MtlsListContent() {
                 {item.enabled ? 'Enabled' : 'Disabled'}
               </Text>
               <View style={{ flex: 1 }} />
-              {item.last_seen && (
+              {item.last_seen_at && (
                 <Text style={styles.dateText}>
-                  Last seen {formatDateTime(item.last_seen)}
+                  Last seen {formatDateTime(item.last_seen_at)}
                 </Text>
               )}
             </View>
