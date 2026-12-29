@@ -357,8 +357,6 @@ const styles = StyleSheet.create({
     color: COLORS.blue,
   },
 
-  /* Switch row */
-
   /* Verify button */
   verifyBtn: {
     flexDirection: 'row',
