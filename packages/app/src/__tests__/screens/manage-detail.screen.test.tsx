@@ -60,7 +60,7 @@ const cases: ScreenCase[] = [
     name: 'branding theme',
     Screen: BrandingDetailScreen,
     answers: (id, w) => ({
-      [`${ENT}/branding/${id}`]: { id, name: `${w} theme`, active: true, primary_color: '#111111' },
+      [`${ENT}/branding/${id}`]: { id, name: `${w} theme`, is_active: 1, primary_color: '#111111' },
     }),
   },
   {

@@ -21,7 +21,7 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 interface BrandingTheme {
   id: string;
   name: string;
-  active: boolean;
+  is_active: 0 | 1;
   primary_color?: string;
   secondary_color?: string;
   accent_color?: string;
@@ -30,7 +30,7 @@ interface BrandingTheme {
 }
 
 interface BrandingListResponse {
-  themes: BrandingTheme[];
+  brands: BrandingTheme[];
 }
 
 /* ---------- Constants ---------- */
@@ -81,7 +81,7 @@ function BrandingListContent() {
     setError(null);
     try {
       const res = await apiFetch<BrandingListResponse>(`${ENT_API}/branding`);
-      setThemes(res.themes ?? []);
+      setThemes(res.brands ?? []);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to load themes');
       setError(message);
@@ -118,7 +118,7 @@ function BrandingListContent() {
               <Text style={styles.cardName} numberOfLines={1}>
                 {item.name}
               </Text>
-              {item.active && (
+              {item.is_active === 1 && (
                 <View style={[styles.badge, { backgroundColor: COLORS.green + '20', borderColor: COLORS.green }]}>
                   <Ionicons name="checkmark-circle" size={10} color={COLORS.green} />
                   <Text style={[styles.badgeText, { color: COLORS.green }]}>Active</Text>

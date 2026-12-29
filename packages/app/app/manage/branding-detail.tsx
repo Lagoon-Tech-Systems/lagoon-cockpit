@@ -24,7 +24,7 @@ import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 interface BrandingTheme {
   id: string;
   name: string;
-  active: boolean;
+  is_active: 0 | 1;
   primary_color?: string;
   secondary_color?: string;
   accent_color?: string;
@@ -222,7 +222,7 @@ function BrandingDetailContent() {
             </View>
 
             <View style={styles.headerBadges}>
-              {theme.active ? (
+              {theme.is_active ? (
                 <View style={[styles.badge, { backgroundColor: COLORS.green + '20', borderColor: COLORS.green }]}>
                   <Ionicons name="checkmark-circle" size={12} color={COLORS.green} />
                   <Text style={[styles.badgeText, { color: COLORS.green }]}>Active</Text>
@@ -235,7 +235,7 @@ function BrandingDetailContent() {
             </View>
 
             {/* Activate button */}
-            {!theme.active && (
+            {!theme.is_active && (
               <TouchableOpacity
                 style={styles.activateBtn}
                 onPress={handleActivate}
