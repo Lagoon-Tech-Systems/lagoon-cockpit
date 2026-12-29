@@ -38,7 +38,8 @@ const ENT_API = '/api/ext/cockpit-enterprise';
 /* ---------- Helpers ---------- */
 
 function formatDateTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  // The API sends UTC without a zone, which `new Date` would read as local time.
+  return new Date(`${timestamp.replace(' ', 'T')}Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

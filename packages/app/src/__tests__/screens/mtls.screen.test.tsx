@@ -93,6 +93,19 @@ describe('mtls list', () => {
 });
 
 describe('mtls detail', () => {
+  it('reads the stored time as UTC', async () => {
+    mockApiFetch.mockResolvedValue(AGENT);
+    await render(<MtlsDetailScreen />);
+
+    const utc = new Date('2026-12-10T10:00:00Z').toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    expect(await screen.findByText(utc)).toBeTruthy();
+  });
+
   it('shows the hostname and fingerprint of the agent', async () => {
     mockApiFetch.mockResolvedValue(AGENT);
     await render(<MtlsDetailScreen />);
