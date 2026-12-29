@@ -25,15 +25,12 @@ interface Monitor {
   id: string;
   name: string;
   type: MonitorType;
-  target: string;
+  url: string;
   interval_seconds: number;
-  is_paused: boolean;
-  latest_check: {
-    status: CheckStatus;
-    response_time_ms: number | null;
-    checked_at: string;
-  } | null;
-  uptime_24h: number | null;
+  enabled: 0 | 1;
+  last_status: CheckStatus | null;
+  last_response_time: number | null;
+  last_checked_at: string | null;
 }
 
 interface MonitorsResponse {
@@ -68,11 +65,6 @@ function formatResponseTime(ms: number | null): string {
   if (ms === null) return '--';
   if (ms < 1000) return `${Math.round(ms)}ms`;
   return `${(ms / 1000).toFixed(2)}s`;
-}
-
-function formatUptime(pct: number | null): string {
-  if (pct === null) return '--';
-  return `${pct.toFixed(1)}%`;
 }
 
 /* ---------- Staggered Animation ---------- */
@@ -138,8 +130,8 @@ function UptimeListContent() {
   const renderMonitor = ({ item, index }: { item: Monitor; index: number }) => {
     const typeColor = TYPE_COLORS[item.type];
     const typeIcon = TYPE_ICONS[item.type];
-    const isPaused = item.is_paused;
-    const checkStatus = item.latest_check?.status;
+    const isPaused = item.enabled === 0;
+    const checkStatus = item.last_status;
     const statusColor = isPaused
       ? COLORS.textTertiary
       : checkStatus
@@ -184,28 +176,22 @@ function UptimeListContent() {
                 </Text>
               </View>
 
-              {/* Target */}
+              {/* URL */}
               <Text style={styles.targetText} numberOfLines={1}>
-                {item.target}
+                {item.url}
               </Text>
             </View>
 
-            {/* Meta row: response time + uptime */}
+            {/* Meta row: response time */}
             <View style={styles.metaRow}>
-              {item.latest_check && (
+              {item.last_status && (
                 <View style={styles.metaItem}>
                   <Ionicons name="speedometer-outline" size={12} color={COLORS.textTertiary} />
                   <Text style={styles.metaText}>
-                    {formatResponseTime(item.latest_check.response_time_ms)}
+                    {formatResponseTime(item.last_response_time)}
                   </Text>
                 </View>
               )}
-              <View style={styles.metaItem}>
-                <Ionicons name="trending-up-outline" size={12} color={COLORS.textTertiary} />
-                <Text style={styles.metaText}>
-                  {formatUptime(item.uptime_24h)} (24h)
-                </Text>
-              </View>
             </View>
           </View>
 
