@@ -26,10 +26,15 @@ beforeAll(async () => {
   compliance.init({ db });
   app = express();
   app.use(express.json());
+  // The log route records the signed-in user as the actor.
+  app.use((req, res, next) => {
+    req.user = { id: "u1", role: "admin" };
+    next();
+  });
   app.use(compliance.router);
   await request(app)
     .post("/logs")
-    .send({ category: "security", severity: "warning", actor_id: "u1", action: "user.login", detail: "From the office" })
+    .send({ category: "security", severity: "warning", action: "user.login", detail: "From the office" })
     .expect(201);
   entry = (await request(app).get("/logs")).body.logs[0];
 });
