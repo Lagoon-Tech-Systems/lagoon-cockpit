@@ -382,8 +382,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  /* Switch row */
-
   /* Rotate button */
   rotateBtn: {
     flexDirection: 'row',
