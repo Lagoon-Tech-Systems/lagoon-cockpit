@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Platform, AppState, type AppStateStatus } from 'react-native';
+import { useServerStore } from '../stores/serverStore';
 
 /**
  * Lightweight network status hook.
  * - Web: uses navigator.onLine + online/offline events
- * - Native: pings the active server on app foreground + SSE failures
+ * - Native: asks the connected server for its health route on app foreground.
+ *   No other address is called, so the check tells no third party the app is open.
  */
 export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState(true);
@@ -24,8 +26,9 @@ export function useNetworkStatus() {
 
     // Native: check on app foreground
     const handleAppState = (state: AppStateStatus) => {
-      if (state === 'active') {
-        fetch('https://clients3.google.com/generate_204', { method: 'HEAD', mode: 'no-cors' })
+      const serverUrl = useServerStore.getState().getActiveUrl();
+      if (state === 'active' && serverUrl) {
+        fetch(`${serverUrl}/health`, { method: 'HEAD' })
           .then(() => setIsOnline(true))
           .catch(() => setIsOnline(false));
       }

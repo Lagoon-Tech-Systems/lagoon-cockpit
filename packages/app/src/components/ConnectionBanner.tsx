@@ -18,7 +18,7 @@ export default function ConnectionBanner() {
   const isOffline = !isOnline;
   const bg = isOffline ? colors.dangerBg : colors.warningBg;
   const fg = isOffline ? colors.dangerText : colors.warningText;
-  const message = isOffline ? 'No internet connection' : 'Reconnecting...';
+  const message = isOffline ? 'Cannot reach the server' : 'Reconnecting...';
 
   return (
     <View
