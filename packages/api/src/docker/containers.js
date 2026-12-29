@@ -1,4 +1,7 @@
+const os = require("os");
 const { dockerAPI } = require("./client");
+
+const SELF_ACTION_REFUSED = "Cannot perform this action on the Cockpit API container";
 
 /** List all containers with summary info */
 async function listContainers(all = true, includeSize = false) {
@@ -118,8 +121,31 @@ async function startContainer(id) {
   await dockerAPI("POST", `/containers/${id}/start`);
 }
 
+/**
+ * True when the id names the container this API runs in. A caller can send
+ * the full id, a short id or the name, so Docker resolves it: the container it
+ * finds carries its hostname, and ours is the one we run under.
+ */
+async function isSelfContainer(id) {
+  if (id === os.hostname()) return true;
+  try {
+    const info = await inspectContainer(id);
+    return info?.Config?.Hostname === os.hostname();
+  } catch (err) {
+    if (err.statusCode === 404) return false;
+    throw err;
+  }
+}
+
+// Stop and restart refuse here, below every caller: routes, bulk and stack
+// actions and schedules all end in these two functions.
+async function refuseSelf(id) {
+  if (await isSelfContainer(id)) throw Object.assign(new Error(SELF_ACTION_REFUSED), { statusCode: 403 });
+}
+
 /** Stop a container */
 async function stopContainer(id, timeout = 10) {
+  await refuseSelf(id);
   await dockerAPI("POST", `/containers/${id}/stop`, null, {
     query: { t: String(timeout) },
     timeout: (timeout + 5) * 1000,
@@ -128,6 +154,7 @@ async function stopContainer(id, timeout = 10) {
 
 /** Restart a container */
 async function restartContainer(id, timeout = 10) {
+  await refuseSelf(id);
   await dockerAPI("POST", `/containers/${id}/restart`, null, {
     query: { t: String(timeout) },
     timeout: (timeout + 5) * 1000,
@@ -135,6 +162,8 @@ async function restartContainer(id, timeout = 10) {
 }
 
 module.exports = {
+  SELF_ACTION_REFUSED,
+  isSelfContainer,
   listContainers,
   inspectContainer,
   getContainerStats,

@@ -1,4 +1,5 @@
 const os = require("os");
+const { isSelfContainer, SELF_ACTION_REFUSED } = require("./docker/containers");
 
 const SELF_HOSTNAME = os.hostname();
 
@@ -36,9 +37,11 @@ function validateImageId(req, res, next) {
   next();
 }
 
-function blockSelfAction(req, res, next) {
-  if (req.params.id === SELF_HOSTNAME) {
-    return res.status(403).json({ error: "Cannot perform this action on the Cockpit API container" });
+async function blockSelfAction(req, res, next) {
+  try {
+    if (await isSelfContainer(req.params.id)) return res.status(403).json({ error: SELF_ACTION_REFUSED });
+  } catch (err) {
+    return res.status(500).json({ error: safeError(err) });
   }
   next();
 }
