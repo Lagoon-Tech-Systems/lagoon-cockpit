@@ -10,7 +10,7 @@ import time
 import threading
 import traceback
 from flask import Flask, request, jsonify, Response, g
-from config import SERVER_NAME, PORT
+from config import SERVER_NAME, PORT, BIND_ADDRESS
 
 from auth.keys import authenticate_with_key
 from auth.jwt_auth import (
@@ -483,8 +483,8 @@ if __name__ == "__main__":
     # Start Waitress (production WSGI server)
     try:
         from waitress import serve
-        print(f"[COCKPIT] Running with Waitress on 0.0.0.0:{PORT}")
-        serve(app, host="0.0.0.0", port=PORT, threads=4)
+        print(f"[COCKPIT] Running with Waitress on {BIND_ADDRESS}:{PORT}")
+        serve(app, host=BIND_ADDRESS, port=PORT, threads=4)
     except ImportError:
         print("[COCKPIT] Waitress not found, falling back to Flask dev server")
-        app.run(host="0.0.0.0", port=PORT, debug=False)
+        app.run(host=BIND_ADDRESS, port=PORT, debug=False)

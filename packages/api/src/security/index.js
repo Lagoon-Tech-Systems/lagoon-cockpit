@@ -39,7 +39,21 @@ function forceHttps() {
   };
 }
 
+/**
+ * How many proxies sit in front of the API (TRUST_PROXY, default 0).
+ * With 0 the caller's address is the socket's, and a forwarded-address header
+ * is ignored: a caller could otherwise pick its own address for the limits.
+ */
+function trustProxy() {
+  const raw = process.env.TRUST_PROXY || "0";
+  if (!/^\d+$/.test(raw)) {
+    throw new Error(`TRUST_PROXY must be the number of proxies in front of the API, got "${raw}"`);
+  }
+  return parseInt(raw, 10);
+}
+
 module.exports = {
+  trustProxy,
   securityHeaders,
   globalLimiter,
   strictLimiter,

@@ -223,7 +223,15 @@ function bootstrap() {
   const { init: initPush, sendPushNotification } = require("./push/expo");
 
   // Security module
-  const { securityHeaders, globalLimiter, strictCors, enhancedAudit, requestId, forceHttps } = require("./security");
+  const {
+    securityHeaders,
+    globalLimiter,
+    strictCors,
+    enhancedAudit,
+    requestId,
+    forceHttps,
+    trustProxy,
+  } = require("./security");
 
   // Edition system
   const { loadLicense, editionResponse } = require("./edition/license");
@@ -283,7 +291,7 @@ function bootstrap() {
   const app = express();
 
   // ── Security middleware chain (order matters) ──────────────
-  app.set("trust proxy", 1); // Trust first proxy (nginx/traefik)
+  app.set("trust proxy", trustProxy());
   app.use(forceHttps());
   app.use(requestId());
   app.use(securityHeaders());
