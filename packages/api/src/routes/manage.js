@@ -81,7 +81,7 @@ router.get("/api/webhooks", requireAuth, requireRole("admin"), (_req, res) => {
   res.json({ webhooks: webhooks.listWebhooks() });
 });
 
-router.post("/api/webhooks", requireAuth, requireRole("admin"), (req, res) => {
+router.post("/api/webhooks", requireAuth, requireRole("admin"), async (req, res) => {
   try {
     // Edition limit check
     const hookCount = webhooks.listWebhooks().length;
@@ -97,7 +97,7 @@ router.post("/api/webhooks", requireAuth, requireRole("admin"), (req, res) => {
 
     const { name, url, events, headers } = req.body;
     if (!name || !url) return res.status(400).json({ error: "name and url required" });
-    const hook = webhooks.createWebhook(name, url, events || "container.down", headers || {});
+    const hook = await webhooks.createWebhook(name, url, events || "container.down", headers || {});
     auditLog(req.user.id, "webhook.create", name);
     res.status(201).json(hook);
   } catch (err) {

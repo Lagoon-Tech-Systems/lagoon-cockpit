@@ -1,0 +1,111 @@
+/**
+ * The response shapes of the uptime extension that the app's uptime screens read.
+ * The app's screen tests (packages/app/src/__tests__/screens/uptime.screen.test.tsx)
+ * render from these same shapes: change a field here and change it there.
+ */
+const express = require("express");
+const request = require("supertest");
+const Database = require("better-sqlite3");
+
+// The role helper re-exports a file that is not part of this repository.
+jest.mock("../extensions/cockpit-pro/helpers/auth", () => ({
+  requireRole: () => (req, res, next) => next(),
+}));
+
+const uptime = require("../extensions/cockpit-pro/uptime/routes");
+
+// A public address literal: the target check accepts it without a DNS lookup.
+const TARGET = "http://203.0.113.10/health";
+
+let app;
+let db;
+
+beforeAll(() => {
+  db = new Database(":memory:");
+  uptime.init({ db });
+  app = express();
+  app.use(express.json());
+  app.use(uptime.router);
+});
+
+afterAll(() => {
+  uptime.stop();
+  db.close();
+});
+
+async function createMonitor(body) {
+  const res = await request(app).post("/monitors").send(body);
+  expect(res.status).toBe(201);
+  return res.body.monitor;
+}
+
+test("a monitor is created from url, method, expected_status and timeout_ms", async () => {
+  const monitor = await createMonitor({
+    name: "Website",
+    type: "http",
+    url: TARGET,
+    method: "HEAD",
+    expected_status: 204,
+    timeout_ms: 5000,
+    interval_seconds: 300,
+  });
+
+  expect(monitor).toMatchObject({
+    name: "Website",
+    type: "http",
+    url: TARGET,
+    method: "HEAD",
+    expected_status: 204,
+    timeout_ms: 5000,
+    interval_seconds: 300,
+    enabled: 1,
+  });
+});
+
+test("a tcp monitor takes host:port in url", async () => {
+  const monitor = await createMonitor({ name: "Database", type: "tcp", url: "203.0.113.10:5432" });
+  expect(monitor.url).toBe("203.0.113.10:5432");
+});
+
+test("the list gives each monitor its last check as flat last_* fields", async () => {
+  const monitor = await createMonitor({ name: "Listed", url: TARGET });
+  db.prepare(
+    "INSERT INTO ext_cockpit_pro_uptime_checks (monitor_id, status, response_time_ms) VALUES (?, 'up', 120)",
+  ).run(monitor.id);
+
+  const res = await request(app).get("/monitors");
+  const listed = res.body.monitors.find((m) => m.id === monitor.id);
+
+  expect(listed).toMatchObject({ url: TARGET, enabled: 1, last_status: "up", last_response_time: 120 });
+  expect(typeof listed.last_checked_at).toBe("string");
+});
+
+test("the detail wraps the monitor and carries stats by period", async () => {
+  const monitor = await createMonitor({ name: "Detailed", url: TARGET });
+  db.prepare(
+    "INSERT INTO ext_cockpit_pro_uptime_checks (monitor_id, status, response_time_ms, error_message) VALUES (?, 'down', 80, 'refused')",
+  ).run(monitor.id);
+
+  const res = await request(app).get(`/monitors/${monitor.id}`);
+
+  expect(res.body.monitor).toMatchObject({ id: monitor.id, url: TARGET, enabled: 1 });
+  expect(res.body.recentChecks[0]).toMatchObject({ status: "down", response_time_ms: 80, error_message: "refused" });
+  for (const period of ["24h", "7d", "30d"]) {
+    expect(res.body.stats[period]).toEqual({
+      uptime_percent: expect.any(Number),
+      avg_response_time_ms: 80,
+      total_checks: 1,
+      total_downtime_seconds: 0,
+    });
+  }
+});
+
+test("pause and resume flip enabled", async () => {
+  const monitor = await createMonitor({ name: "Paused", url: TARGET });
+
+  await request(app).post(`/monitors/${monitor.id}/pause`);
+  expect((await request(app).get(`/monitors/${monitor.id}`)).body.monitor.enabled).toBe(0);
+
+  await request(app).post(`/monitors/${monitor.id}/resume`);
+  expect((await request(app).get(`/monitors/${monitor.id}`)).body.monitor.enabled).toBe(1);
+});

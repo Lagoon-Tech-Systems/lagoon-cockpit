@@ -57,7 +57,7 @@ try:
             # Import and start the agent
             import threading
             from agent import app, broadcast_loop, token_cleanup_loop
-            from config import PORT
+            from config import PORT, BIND_ADDRESS
 
             # Start background threads
             threading.Thread(target=broadcast_loop, daemon=True).start()
@@ -68,7 +68,7 @@ try:
 
             server_thread = threading.Thread(
                 target=serve, args=(app,),
-                kwargs={"host": "0.0.0.0", "port": PORT, "threads": 4},
+                kwargs={"host": BIND_ADDRESS, "port": PORT, "threads": 4},
                 daemon=True,
             )
             server_thread.start()
