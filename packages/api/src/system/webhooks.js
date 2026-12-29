@@ -4,6 +4,7 @@
  */
 const https = require("https");
 const http = require("http");
+const { validateFetchUrl } = require("../security/url-validator");
 
 let db = null;
 
@@ -22,25 +23,15 @@ function init(database) {
   `);
 }
 
-// SSRF protection: block internal/private IPs
-const BLOCKED_HOSTS = /^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|0\.|localhost|::1|\[::1\])/i;
-
-function validateWebhookUrl(url) {
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error("Invalid URL");
-  }
-  if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("URL must be http or https");
-  if (BLOCKED_HOSTS.test(parsed.hostname)) throw new Error("URL cannot target private/internal addresses");
-  return parsed;
+async function validateWebhookUrl(url) {
+  const result = await validateFetchUrl(url);
+  if (!result.safe) throw new Error(`URL refused: ${result.error}`);
 }
 
 /** Create a webhook */
-function createWebhook(name, url, events = "container.down", headers = {}) {
+async function createWebhook(name, url, events = "container.down", headers = {}) {
   if (!db) throw new Error("Webhooks not initialized");
-  validateWebhookUrl(url);
+  await validateWebhookUrl(url);
   const count = db.prepare("SELECT COUNT(*) as c FROM webhooks").get().c;
   if (count >= 50) throw new Error("Maximum 50 webhooks allowed");
   const result = db
@@ -87,6 +78,8 @@ async function fireWebhooks(event, payload) {
     const headers = { "Content-Type": "application/json", ...JSON.parse(hook.headers || "{}") };
 
     try {
+      // Checked again at each send: a name can point somewhere else by now.
+      await validateWebhookUrl(hook.url);
       const client = hook.url.startsWith("https") ? https : http;
       const url = new URL(hook.url);
 

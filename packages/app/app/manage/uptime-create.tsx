@@ -23,14 +23,15 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 
 type MonitorType = 'http' | 'tcp' | 'dns';
 
-interface MonitorDetail {
+interface Monitor {
   id: string;
   name: string;
   type: MonitorType;
-  target: string;
+  url: string;
+  method: string;
+  expected_status: number;
+  timeout_ms: number;
   interval_seconds: number;
-  config: Record<string, unknown> | null;
-  notify_channels: string[] | null;
 }
 
 /* ---------- Constants ---------- */
@@ -44,8 +45,6 @@ const TYPE_OPTIONS: { key: MonitorType; label: string; color: string; icon: keyo
 ];
 
 const HTTP_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'PATCH'];
-
-const DNS_RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SOA'];
 
 const TARGET_PLACEHOLDERS: Record<MonitorType, string> = {
   http: 'https://example.com/health',
@@ -76,8 +75,6 @@ function UptimeCreateContent() {
   const [tcpTimeout, setTcpTimeout] = useState('10000');
 
   // DNS config
-  const [dnsRecordType, setDnsRecordType] = useState('A');
-  const [dnsExpectedValue, setDnsExpectedValue] = useState('');
   const [dnsTimeout, setDnsTimeout] = useState('10000');
 
   const [submitting, setSubmitting] = useState(false);
@@ -89,26 +86,25 @@ function UptimeCreateContent() {
     if (!id) return;
     setLoadingExisting(true);
     try {
-      const res = await apiFetch<MonitorDetail>(`${PRO_API}/uptime/monitors/${id}`);
-      setName(res.name);
-      setType(res.type);
-      setTarget(res.target);
-      setIntervalSeconds(String(res.interval_seconds));
+      const { monitor } = await apiFetch<{ monitor: Monitor }>(`${PRO_API}/uptime/monitors/${id}`);
+      setName(monitor.name);
+      setType(monitor.type);
+      setTarget(monitor.url);
+      setIntervalSeconds(String(monitor.interval_seconds));
 
-      const cfg = res.config as Record<string, unknown> | null;
-      if (cfg) {
-        if (res.type === 'http') {
-          if (cfg.method) setHttpMethod(String(cfg.method));
-          if (cfg.expected_status) setExpectedStatus(String(cfg.expected_status));
-          if (cfg.timeout_ms) setHttpTimeout(String(cfg.timeout_ms));
-        } else if (res.type === 'tcp') {
-          if (cfg.port) setTcpPort(String(cfg.port));
-          if (cfg.timeout_ms) setTcpTimeout(String(cfg.timeout_ms));
-        } else if (res.type === 'dns') {
-          if (cfg.record_type) setDnsRecordType(String(cfg.record_type));
-          if (cfg.expected_value) setDnsExpectedValue(String(cfg.expected_value));
-          if (cfg.timeout_ms) setDnsTimeout(String(cfg.timeout_ms));
+      if (monitor.type === 'http') {
+        setHttpMethod(monitor.method);
+        setExpectedStatus(String(monitor.expected_status));
+        setHttpTimeout(String(monitor.timeout_ms));
+      } else if (monitor.type === 'tcp') {
+        const hostPort = monitor.url.match(/^(.*):(\d+)$/);
+        if (hostPort) {
+          setTarget(hostPort[1]);
+          setTcpPort(hostPort[2]);
         }
+        setTcpTimeout(String(monitor.timeout_ms));
+      } else {
+        setDnsTimeout(String(monitor.timeout_ms));
       }
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to load monitor');
@@ -123,7 +119,7 @@ function UptimeCreateContent() {
     if (isEdit) loadExisting();
   }, [isEdit, loadExisting]);
 
-  const buildConfig = (): Record<string, unknown> | undefined => {
+  const buildTypeFields = (): Record<string, unknown> => {
     if (type === 'http') {
       return {
         method: httpMethod,
@@ -133,20 +129,12 @@ function UptimeCreateContent() {
     }
     if (type === 'tcp') {
       const port = parseInt(tcpPort, 10);
-      if (!port) return undefined;
       return {
-        port,
+        url: port ? `${target.trim()}:${port}` : target.trim(),
         timeout_ms: parseInt(tcpTimeout, 10) || 10000,
       };
     }
-    if (type === 'dns') {
-      return {
-        record_type: dnsRecordType,
-        expected_value: dnsExpectedValue.trim() || undefined,
-        timeout_ms: parseInt(dnsTimeout, 10) || 10000,
-      };
-    }
-    return undefined;
+    return { timeout_ms: parseInt(dnsTimeout, 10) || 10000 };
   };
 
   const handleSubmit = async () => {
@@ -154,15 +142,13 @@ function UptimeCreateContent() {
 
     setSubmitting(true);
     try {
-      const body: Record<string, unknown> = {
+      const body = {
         name: name.trim(),
         type,
-        target: target.trim(),
+        url: target.trim(),
         interval_seconds: parseInt(intervalSeconds, 10) || 300,
+        ...buildTypeFields(),
       };
-
-      const config = buildConfig();
-      if (config) body.config = config;
 
       if (isEdit) {
         await apiFetch(`${PRO_API}/uptime/monitors/${id}`, {
@@ -380,45 +366,8 @@ function UptimeCreateContent() {
             <GlassCard style={styles.section}>
               <Text style={styles.fieldLabel}>DNS Configuration</Text>
 
-              {/* Record Type */}
-              <Text style={styles.subLabel}>Record Type</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-              >
-                {DNS_RECORD_TYPES.map((rt) => {
-                  const isSelected = dnsRecordType === rt;
-                  return (
-                    <TouchableOpacity
-                      key={rt}
-                      style={[styles.chip, isSelected && styles.chipSelected]}
-                      onPress={() => setDnsRecordType(rt)}
-                    >
-                      <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
-                        {rt}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Expected Value */}
-              <Text style={[styles.subLabel, { marginTop: SPACING.md }]}>Expected Value</Text>
-              <Text style={styles.fieldHint}>Optional — leave empty to just check resolution</Text>
-              <TextInput
-                style={[styles.textInput, styles.monoInput]}
-                placeholder="e.g. 93.184.216.34"
-                placeholderTextColor={COLORS.textTertiary}
-                value={dnsExpectedValue}
-                onChangeText={setDnsExpectedValue}
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={500}
-              />
-
               {/* Timeout */}
-              <Text style={[styles.subLabel, { marginTop: SPACING.md }]}>Timeout (ms)</Text>
+              <Text style={styles.subLabel}>Timeout (ms)</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="10000"
@@ -559,7 +508,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 
-  /* Chips (method / record type) */
+  /* Chips (method) */
   chipRow: {
     gap: SPACING.sm,
   },

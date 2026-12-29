@@ -1,52 +1,51 @@
 const { URL } = require("url");
 const dns = require("dns");
-const { promisify } = require("util");
-
-const dnsResolve = promisify(dns.resolve4);
+const net = require("net");
 
 /**
- * SSRF protection — validates URLs before server-side fetching.
- * Blocks private/internal IP ranges, localhost, link-local, and metadata endpoints.
- * Resolves DNS to catch rebinding attacks.
+ * SSRF protection: the check of the URLs that webhooks and integrations
+ * call. It refuses private, loopback, link-local and shared address space in
+ * IPv4 and IPv6, and resolves a name the way the request itself will, so a
+ * name that points inside is refused too.
  */
 
-const BLOCKED_RANGES = [
-  { prefix: "127.", label: "loopback" },
-  { prefix: "10.", label: "private (10.0.0.0/8)" },
-  { prefix: "0.", label: "unspecified" },
-  { prefix: "169.254.", label: "link-local" },
-];
+const blocked = new net.BlockList();
+for (const [subnet, prefix] of [
+  ["0.0.0.0", 8], // this network
+  ["10.0.0.0", 8], // private
+  ["100.64.0.0", 10], // shared address space (carrier NAT, overlay networks)
+  ["127.0.0.0", 8], // loopback
+  ["169.254.0.0", 16], // link-local, cloud metadata
+  ["172.16.0.0", 12], // private
+  ["192.168.0.0", 16], // private
+  ["198.18.0.0", 15], // benchmark networks
+  ["224.0.0.0", 3], // multicast and reserved
+]) {
+  blocked.addSubnet(subnet, prefix, "ipv4");
+}
+for (const [subnet, prefix] of [
+  ["::", 96], // unspecified, loopback and IPv4 written in the old compatible form
+  ["64:ff9b::", 96], // NAT64: an IPv4 address behind a translator
+  ["2002::", 16], // 6to4: an IPv4 address inside an IPv6 one
+  ["fc00::", 7], // unique local
+  ["fe80::", 10], // link-local
+  ["fec0::", 10], // site-local
+  ["ff00::", 8], // multicast
+]) {
+  blocked.addSubnet(subnet, prefix, "ipv6");
+}
 
-const BLOCKED_RANGES_172 = { min: 16, max: 31 }; // 172.16.0.0/12
-
+/** True for an address the server must not call. An IPv4 address mapped into IPv6 is judged as IPv4. */
 function isPrivateIp(ip) {
-  if (ip === "::1" || ip === "0.0.0.0") return true;
-  if (ip.startsWith("fd") || ip.startsWith("fe80:")) return true;
-
-  for (const range of BLOCKED_RANGES) {
-    if (ip.startsWith(range.prefix)) return true;
-  }
-
-  if (ip.startsWith("192.168.")) return true;
-
-  if (ip.startsWith("172.")) {
-    const second = parseInt(ip.split(".")[1], 10);
-    if (second >= BLOCKED_RANGES_172.min && second <= BLOCKED_RANGES_172.max) return true;
-  }
-
-  return false;
+  return blocked.check(ip, net.isIPv6(ip) ? "ipv6" : "ipv4");
 }
 
 /**
  * Validate a URL for safe server-side fetching.
  * @param {string} urlStr - URL to validate
- * @param {object} [opts] - Options
- * @param {boolean} [opts.resolveDns=true] - Resolve DNS and check IP
  * @returns {Promise<{ safe: boolean, error?: string }>}
  */
-async function validateFetchUrl(urlStr, opts = {}) {
-  const resolveDns = opts.resolveDns !== false;
-
+async function validateFetchUrl(urlStr) {
   let parsed;
   try {
     parsed = new URL(urlStr);
@@ -54,46 +53,28 @@ async function validateFetchUrl(urlStr, opts = {}) {
     return { safe: false, error: "Invalid URL" };
   }
 
-  // Only allow http/https
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { safe: false, error: `Blocked protocol: ${parsed.protocol}` };
   }
 
-  // Block localhost hostnames
-  const hostname = parsed.hostname.toLowerCase();
-  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]") {
-    return { safe: false, error: "Blocked: localhost" };
+  // The parser has already turned forms like 2130706433 or 0x7f.1 into dotted IPv4.
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
+
+  if (net.isIP(hostname)) {
+    return isPrivateIp(hostname) ? { safe: false, error: "Blocked: private/internal IP address" } : { safe: true };
   }
 
-  // Block cloud metadata endpoints
-  if (hostname === "metadata.google.internal" || hostname === "169.254.169.254") {
-    return { safe: false, error: "Blocked: cloud metadata endpoint" };
+  let addresses;
+  try {
+    addresses = await dns.promises.lookup(hostname, { all: true });
+  } catch {
+    return { safe: false, error: `DNS resolution failed for ${hostname}` };
   }
-
-  // Check if hostname is a raw IP
-  if (isPrivateIp(hostname)) {
-    return { safe: false, error: "Blocked: private/internal IP address" };
+  const inside = addresses.find((a) => isPrivateIp(a.address));
+  if (inside) {
+    return { safe: false, error: `Blocked: ${hostname} resolves to private IP ${inside.address}` };
   }
-
-  // DNS resolution check (catches DNS rebinding)
-  if (resolveDns && !isIpAddress(hostname)) {
-    try {
-      const addresses = await dnsResolve(hostname);
-      for (const addr of addresses) {
-        if (isPrivateIp(addr)) {
-          return { safe: false, error: `Blocked: ${hostname} resolves to private IP ${addr}` };
-        }
-      }
-    } catch {
-      return { safe: false, error: `DNS resolution failed for ${hostname}` };
-    }
-  }
-
   return { safe: true };
-}
-
-function isIpAddress(str) {
-  return /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(str) || str.includes(":");
 }
 
 /**
@@ -105,7 +86,8 @@ async function safeFetch(urlStr, options = {}) {
   if (!result.safe) {
     throw new Error(`SSRF blocked: ${result.error}`);
   }
-  return fetch(urlStr, options);
+  // A redirect is not followed: its target would not have been checked.
+  return fetch(urlStr, { ...options, redirect: "error" });
 }
 
 module.exports = { validateFetchUrl, safeFetch, isPrivateIp };

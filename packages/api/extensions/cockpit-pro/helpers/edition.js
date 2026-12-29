@@ -1,5 +1,4 @@
-/**
- * Edition helper — re-exports from @cockpit-pro/shared.
- * Pro modules import from here to keep require paths short.
- */
-module.exports = require("../../../shared/src/edition");
+// The edition check is the server's own, so the extension loads from this repository alone.
+const { requireEdition } = require("../../../src/edition/middleware");
+
+module.exports = { requireEdition };

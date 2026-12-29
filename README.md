@@ -270,10 +270,13 @@ AUTH_MODE=key              # "key" or "users" (multi-user RBAC)
 SERVER_NAME=Production VPS
 LICENSE_KEY=               # Pro/Enterprise license (CE if empty)
 FORCE_HTTPS=false
+TRUST_PROXY=0              # Number of reverse proxies in front of the API
 CORS_ORIGINS=              # Comma-separated allowed origins
 ```
 
 See [.env.example](packages/api/.env.example) for all options.
+
+**Behind a reverse proxy, set `TRUST_PROXY=1`.** The default is 0, which ignores forwarded-address headers so that a direct caller cannot pick its own address. With 0 behind a proxy, every caller shares the proxy's address: a few wrong logins from anyone lock everyone out for 15 minutes, and the API sees every request as plain HTTP. An install that already runs behind a proxy needs this setting when it upgrades.
 
 ### Deploy a Commit & Roll Back
 
