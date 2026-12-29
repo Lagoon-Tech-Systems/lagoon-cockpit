@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("crypto");
 const router = express.Router();
 const { requireRole } = require("../helpers/auth");
+const { validateFetchUrl } = require("../../../src/security/url-validator");
 
 let db = null;
 let services = null;
@@ -279,16 +280,18 @@ async function sendTelegram(config, message) {
 }
 
 async function sendSlack(config, message) {
+  const check = await validateFetchUrl(config.webhook_url);
+  if (!check.safe) throw new Error(`Slack webhook refused: ${check.error}`);
+
   const res = await fetch(config.webhook_url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(message),
+    redirect: "error",
   });
 
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Slack webhook ${res.status}: ${body}`);
-  }
+  // The answer's body is not repeated: the caller would read whatever the address returned.
+  if (!res.ok) throw new Error(`Slack webhook ${res.status}`);
 }
 
 async function deliverToChannel(channel, eventType, payload) {
