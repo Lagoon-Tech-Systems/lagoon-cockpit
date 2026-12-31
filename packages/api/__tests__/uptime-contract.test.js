@@ -127,20 +127,45 @@ describe("targets that are not URLs", () => {
   });
 
   // The name is resolved once: a second lookup at connect time could answer with another address.
-  test("a tcp check connects to the address that was checked, on the port it was given", async () => {
+  test("a tcp check offers the socket only the addresses that were checked", async () => {
+    const checked = [
+      { address: "203.0.113.20", family: 4 },
+      { address: "203.0.113.21", family: 4 },
+    ];
+    dns.promises.lookup.mockResolvedValue(checked);
     const monitor = await createMonitor({ name: "Database check", type: "tcp", url: "db.example.test:5432" });
     // The test's own request to the app also opens a socket: only the probe's call is replaced.
     const realConnect = net.Socket.prototype.connect;
-    const connect = jest.spyOn(net.Socket.prototype, "connect").mockImplementation(function (...args) {
-      if (typeof args[0] !== "number") return realConnect.apply(this, args);
-      setImmediate(args[2]);
+    let offered;
+    jest.spyOn(net.Socket.prototype, "connect").mockImplementation(function (...args) {
+      const [opts, onConnect] = args;
+      if (!opts || !opts.lookup) return realConnect.apply(this, args);
+      expect(opts.port).toBe(5432);
+      opts.lookup(opts.host, { all: true }, (_err, addresses) => {
+        offered = addresses;
+        setImmediate(onConnect);
+      });
       return this;
     });
 
     const res = await request(app).post(`/monitors/${monitor.id}/check`);
 
-    expect(connect).toHaveBeenCalledWith(5432, "203.0.113.20", expect.any(Function));
+    expect(offered).toEqual(checked);
     expect(res.body.status).toBe("up");
+  });
+
+  test.each(["db.example.test:0", "db.example.test:65536"])("a tcp monitor refuses the port in %s", async (url) => {
+    const res = await request(app).post("/monitors").send({ name: "Bad port", type: "tcp", url });
+
+    expect(res.status).toBe(400);
+  });
+
+  test("a change of type alone is checked against the stored target", async () => {
+    const monitor = await createMonitor({ name: "Zone to page", type: "dns", url: "example.test" });
+
+    const res = await request(app).put(`/monitors/${monitor.id}`).send({ type: "http" });
+
+    expect(res.status).toBe(400);
   });
 
   test("a dns monitor takes a bare name", async () => {

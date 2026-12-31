@@ -144,16 +144,19 @@ async function probeHTTP(monitor, start) {
 }
 
 async function probeTCP(monitor, start) {
-  // The connection goes to the address that was checked, not to a second lookup of the name.
-  let host;
+  // The socket gets the addresses that were checked, not a second lookup of the name.
+  let checked;
   try {
-    host = await validateTarget("tcp", monitor.url);
+    checked = await validateTarget("tcp", monitor.url);
   } catch (err) {
     return { status: "down", responseTime: 0, statusCode: null, error: err.message };
   }
 
   return new Promise((resolve) => {
-    const { port } = parseTarget("tcp", monitor.url);
+    const { hostname: host, port } = parseTarget("tcp", monitor.url);
+    // Node asks for every address when it may try several, and for one otherwise.
+    const lookup = (_name, opts, done) =>
+      opts.all ? done(null, checked) : done(null, checked[0].address, checked[0].family);
     const socket = new net.Socket();
     const timer = setTimeout(() => {
       socket.destroy();
@@ -161,7 +164,7 @@ async function probeTCP(monitor, start) {
       resolve({ status: "down", responseTime, statusCode: null, error: `TCP timeout after ${monitor.timeout_ms}ms` });
     }, monitor.timeout_ms);
 
-    socket.connect(port, host, () => {
+    socket.connect({ host, port, lookup }, () => {
       clearTimeout(timer);
       const responseTime = Date.now() - start;
       socket.destroy();
@@ -370,7 +373,10 @@ function parseTarget(type, target) {
   const text = target.trim();
   if (type === "tcp") {
     const hostPort = /^([\w.-]+):(\d+)$/.exec(text);
-    if (hostPort) return { hostname: hostPort[1], port: parseInt(hostPort[2], 10) };
+    if (hostPort) {
+      const port = parseInt(hostPort[2], 10);
+      return port >= 1 && port <= 65535 ? { hostname: hostPort[1], port } : null;
+    }
   }
   if (type === "dns" && /^[\w.-]+$/.test(text)) return { hostname: text };
   try {
@@ -381,7 +387,7 @@ function parseTarget(type, target) {
   }
 }
 
-// Returns an address that passed the check, for a caller that connects by address.
+// Returns the addresses that passed the check, for a caller that connects to them.
 async function validateTarget(type, target) {
   const parsed = parseTarget(type, target);
   if (!parsed) throw new Error("Target has no host");
@@ -390,7 +396,7 @@ async function validateTarget(type, target) {
   // Direct IP check
   if (net.isIP(hostname)) {
     if (isPrivateIp(hostname)) throw new Error("Target resolves to private IP");
-    return hostname;
+    return [{ address: hostname, family: net.isIP(hostname) }];
   }
 
   // DNS resolution check
@@ -400,7 +406,7 @@ async function validateTarget(type, target) {
   for (const { address } of addresses) {
     if (isPrivateIp(address)) throw new Error("Target resolves to private IP");
   }
-  return addresses[0].address;
+  return addresses;
 }
 
 // Redirects are followed by hand, so that every address on the way passes the check.
