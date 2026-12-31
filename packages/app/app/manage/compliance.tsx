@@ -20,17 +20,16 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 /* ---------- Types ---------- */
 
 interface ComplianceLog {
-  id: string;
-  event_type: string;
-  actor: string;
-  severity: 'info' | 'warning' | 'critical' | 'error';
+  id: number;
+  action: string;
+  actor_id: string;
+  severity: 'info' | 'warning' | 'critical';
   timestamp: string;
-  message?: string;
 }
 
 interface ComplianceStats {
-  total: number;
-  by_severity: Record<string, number>;
+  total_entries: number;
+  by_severity: { severity: string; count: number }[];
   last_24h: number;
 }
 
@@ -47,7 +46,6 @@ const SEVERITY_COLORS: Record<string, string> = {
   info: COLORS.blue,
   warning: COLORS.yellow,
   critical: COLORS.red,
-  error: COLORS.orange,
 };
 
 /* ---------- Staggered Animation ---------- */
@@ -76,7 +74,8 @@ function FadeSlideIn({ delay, children }: { delay: number; children: React.React
 /* ---------- Helpers ---------- */
 
 function formatDateTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  // The API sends UTC without a zone, which `new Date` would read as local time.
+  return new Date(`${timestamp.replace(' ', 'T')}Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -164,7 +163,7 @@ function ComplianceListContent() {
             {/* Event type + severity badge */}
             <View style={styles.cardHeaderRow}>
               <Text style={styles.cardName} numberOfLines={1}>
-                {item.event_type}
+                {item.action}
               </Text>
               <View style={[styles.badge, { backgroundColor: severityColor + '20', borderColor: severityColor }]}>
                 <Text style={[styles.badgeText, { color: severityColor }]}>
@@ -177,7 +176,7 @@ function ComplianceListContent() {
             <View style={styles.statusRow}>
               <Ionicons name="person-outline" size={12} color={COLORS.textTertiary} />
               <Text style={styles.actorText} numberOfLines={1}>
-                {item.actor}
+                {item.actor_id}
               </Text>
               <View style={{ flex: 1 }} />
               <Text style={styles.dateText}>
@@ -194,12 +193,13 @@ function ComplianceListContent() {
 
   const renderHeader = () => {
     if (!stats) return null;
+    const countOf = (severity: string) => stats.by_severity.find((s) => s.severity === severity)?.count ?? 0;
     return (
       <FadeSlideIn delay={0}>
         <GlassCard style={styles.statsCard} elevated>
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
-              <Text style={styles.statValue}>{stats.total}</Text>
+              <Text style={styles.statValue}>{stats.total_entries}</Text>
               <Text style={styles.statLabel}>Total Logs</Text>
             </View>
             <View style={styles.statItem}>
@@ -208,13 +208,13 @@ function ComplianceListContent() {
             </View>
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: COLORS.red }]}>
-                {stats.by_severity?.critical ?? 0}
+                {countOf('critical')}
               </Text>
               <Text style={styles.statLabel}>Critical</Text>
             </View>
             <View style={styles.statItem}>
               <Text style={[styles.statValue, { color: COLORS.yellow }]}>
-                {stats.by_severity?.warning ?? 0}
+                {countOf('warning')}
               </Text>
               <Text style={styles.statLabel}>Warnings</Text>
             </View>
@@ -278,7 +278,7 @@ function ComplianceListContent() {
         <FlatList
           data={logs}
           renderItem={renderLog}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           ListHeaderComponent={renderHeader}
           refreshControl={

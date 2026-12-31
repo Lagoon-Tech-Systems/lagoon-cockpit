@@ -20,19 +20,19 @@ import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 /* ---------- Types ---------- */
 
 interface ComplianceLogDetail {
-  id: string;
-  event_type: string;
-  actor: string;
-  severity: 'info' | 'warning' | 'critical' | 'error';
+  id: number;
+  action: string;
+  actor_id: string;
+  severity: 'info' | 'warning' | 'critical';
   timestamp: string;
-  message?: string;
-  metadata?: Record<string, unknown>;
-  source_ip?: string;
-  user_agent?: string;
-  resource_type?: string;
-  resource_id?: string;
-  chain_hash?: string;
-  chain_valid?: boolean;
+  detail: string | null;
+  metadata: string;
+  actor_ip: string | null;
+  actor_user_agent: string | null;
+  resource_type: string | null;
+  resource_id: string | null;
+  entry_hash: string;
+  chain_valid: boolean;
 }
 
 /* ---------- Constants ---------- */
@@ -43,13 +43,13 @@ const SEVERITY_COLORS: Record<string, string> = {
   info: COLORS.blue,
   warning: COLORS.yellow,
   critical: COLORS.red,
-  error: COLORS.orange,
 };
 
 /* ---------- Helpers ---------- */
 
 function formatDateTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  // The API sends UTC without a zone, which `new Date` would read as local time.
+  return new Date(`${timestamp.replace(' ', 'T')}Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -153,12 +153,13 @@ function ComplianceDetailContent() {
   if (!log) return null;
 
   const severityColor = SEVERITY_COLORS[log.severity] ?? COLORS.blue;
+  const metadata: Record<string, unknown> = JSON.parse(log.metadata);
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: log.event_type,
+          title: log.action,
           headerBackTitle: 'Compliance',
         }}
       />
@@ -180,7 +181,7 @@ function ComplianceDetailContent() {
         <FadeSlideIn delay={0}>
           <GlassCard style={styles.headerCard} elevated>
             <View style={styles.headerTopRow}>
-              <Text style={styles.headerTitle}>{log.event_type}</Text>
+              <Text style={styles.headerTitle}>{log.action}</Text>
             </View>
 
             <View style={styles.headerBadges}>
@@ -209,8 +210,8 @@ function ComplianceDetailContent() {
               )}
             </View>
 
-            {log.message && (
-              <Text style={styles.messageText}>{log.message}</Text>
+            {log.detail && (
+              <Text style={styles.messageText}>{log.detail}</Text>
             )}
           </GlassCard>
         </FadeSlideIn>
@@ -221,12 +222,12 @@ function ComplianceDetailContent() {
             <Text style={styles.sectionTitle}>Event Details</Text>
 
             <View style={styles.configRow}>
-              <Text style={styles.configLabel}>Event Type</Text>
-              <Text style={styles.configValue}>{log.event_type}</Text>
+              <Text style={styles.configLabel}>Action</Text>
+              <Text style={styles.configValue}>{log.action}</Text>
             </View>
             <View style={styles.configRow}>
               <Text style={styles.configLabel}>Actor</Text>
-              <Text style={styles.configValue}>{log.actor}</Text>
+              <Text style={styles.configValue}>{log.actor_id}</Text>
             </View>
             <View style={styles.configRow}>
               <Text style={styles.configLabel}>Timestamp</Text>
@@ -236,16 +237,16 @@ function ComplianceDetailContent() {
               <Text style={styles.configLabel}>Severity</Text>
               <Text style={[styles.configValue, { color: severityColor }]}>{log.severity}</Text>
             </View>
-            {log.source_ip && (
+            {log.actor_ip && (
               <View style={styles.configRow}>
                 <Text style={styles.configLabel}>Source IP</Text>
-                <Text style={styles.configValue}>{log.source_ip}</Text>
+                <Text style={styles.configValue}>{log.actor_ip}</Text>
               </View>
             )}
-            {log.user_agent && (
+            {log.actor_user_agent && (
               <View style={styles.configRow}>
                 <Text style={styles.configLabel}>User Agent</Text>
-                <Text style={styles.configValue} numberOfLines={3}>{log.user_agent}</Text>
+                <Text style={styles.configValue} numberOfLines={3}>{log.actor_user_agent}</Text>
               </View>
             )}
             {log.resource_type && (
@@ -260,23 +261,23 @@ function ComplianceDetailContent() {
                 <Text style={styles.configValue}>{log.resource_id}</Text>
               </View>
             )}
-            {log.chain_hash && (
+            {log.entry_hash && (
               <View style={styles.configRow}>
                 <Text style={styles.configLabel}>Chain Hash</Text>
-                <Text style={styles.configValueMono} numberOfLines={2}>{log.chain_hash}</Text>
+                <Text style={styles.configValueMono} numberOfLines={2}>{log.entry_hash}</Text>
               </View>
             )}
           </GlassCard>
         </FadeSlideIn>
 
         {/* Metadata Card */}
-        {log.metadata && Object.keys(log.metadata).length > 0 && (
+        {Object.keys(metadata).length > 0 && (
           <FadeSlideIn delay={200}>
             <GlassCard style={styles.sectionCard}>
               <Text style={styles.sectionTitle}>Metadata</Text>
               <View style={styles.metadataBlock}>
                 <Text style={styles.metadataText}>
-                  {JSON.stringify(log.metadata, null, 2)}
+                  {JSON.stringify(metadata, null, 2)}
                 </Text>
               </View>
             </GlassCard>

@@ -8,7 +8,6 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  Switch,
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, Easing } from 'react-native-reanimated';
 import { Stack, useRouter } from 'expo-router';
@@ -22,13 +21,19 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 /* ---------- Types ---------- */
 
 interface ComplianceConfig {
-  retention_days: number;
-  auto_export: boolean;
-  chain_verification: boolean;
-  export_format?: string;
+  retention_days: string;
 }
 
 /* ---------- Constants ---------- */
+
+const CHAIN_CHECK_SIZE = 10000; // the most the server checks in one call
+
+interface ChainCheck {
+  verified: boolean;
+  entries_checked: number;
+  range?: { from: number; to: number };
+  message: string;
+}
 
 const ENT_API = '/api/ext/cockpit-enterprise';
 
@@ -72,8 +77,8 @@ function ComplianceConfigContent() {
     if (showLoading) setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<ComplianceConfig>(`${ENT_API}/compliance/config`);
-      setConfig(res);
+      const res = await apiFetch<{ config: ComplianceConfig }>(`${ENT_API}/compliance/config`);
+      setConfig(res.config);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to load config');
       setError(message);
@@ -92,14 +97,12 @@ function ComplianceConfigContent() {
     setRefreshing(false);
   };
 
-  const handleUpdateConfig = async (updates: Partial<ComplianceConfig>) => {
-    if (!config) return;
+  const handleSetRetention = async (days: number) => {
     setSaving(true);
     try {
-      const body = { ...config, ...updates };
       await apiFetch(`${ENT_API}/compliance/config`, {
         method: 'PUT',
-        body: JSON.stringify(body),
+        body: JSON.stringify({ retention_days: days }),
       });
       await fetchConfig(false);
     } catch (err: unknown) {
@@ -113,13 +116,23 @@ function ComplianceConfigContent() {
   const handleVerifyChain = async () => {
     setVerifying(true);
     try {
-      const res = await apiFetch<{ valid: boolean; message?: string }>(`${ENT_API}/compliance/verify-chain`, {
-        method: 'POST',
-      });
-      Alert.alert(
-        res.valid ? 'Chain Verified' : 'Chain Invalid',
-        res.message ?? (res.valid ? 'The compliance log chain is intact and valid.' : 'Chain integrity check failed. Some entries may have been tampered with.')
-      );
+      // The server checks one part of the chain per call, so ask until the end is reached.
+      let from = 1;
+      let checked = 0;
+      for (;;) {
+        const res = await apiFetch<ChainCheck>(`${ENT_API}/compliance/verify-chain`, {
+          method: 'POST',
+          body: JSON.stringify({ from, limit: CHAIN_CHECK_SIZE }),
+        });
+        if (!res.verified) {
+          Alert.alert('Chain Invalid', res.message);
+          return;
+        }
+        checked += res.entries_checked;
+        if (res.entries_checked < CHAIN_CHECK_SIZE || !res.range) break;
+        from = res.range.to + 1;
+      }
+      Alert.alert('Chain Verified', `${checked} entries checked.`);
     } catch (err: unknown) {
       const message = sanitizeErrorMessage(err, 'Failed to verify chain');
       Alert.alert('Error', message);
@@ -131,7 +144,7 @@ function ComplianceConfigContent() {
   const handleApplyRetention = () => {
     Alert.alert(
       'Apply Retention Policy',
-      `This will permanently delete all compliance logs older than ${config?.retention_days ?? 90} days. This action cannot be undone.`,
+      `This will permanently delete all compliance logs older than ${config?.retention_days} days. This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -239,54 +252,19 @@ function ComplianceConfigContent() {
                   key={days}
                   style={[
                     styles.retentionBtn,
-                    config.retention_days === days && styles.retentionBtnActive,
+                    Number(config.retention_days) === days && styles.retentionBtnActive,
                   ]}
-                  onPress={() => handleUpdateConfig({ retention_days: days })}
+                  onPress={() => handleSetRetention(days)}
                   disabled={saving}
                 >
                   <Text style={[
                     styles.retentionBtnText,
-                    config.retention_days === days && styles.retentionBtnTextActive,
+                    Number(config.retention_days) === days && styles.retentionBtnTextActive,
                   ]}>
                     {days}d
                   </Text>
                 </TouchableOpacity>
               ))}
-            </View>
-          </GlassCard>
-        </FadeSlideIn>
-
-        {/* Toggles */}
-        <FadeSlideIn delay={100}>
-          <GlassCard style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>Settings</Text>
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>Auto-Export</Text>
-                <Text style={styles.switchHint}>Automatically export logs on a schedule</Text>
-              </View>
-              <Switch
-                value={config.auto_export}
-                onValueChange={(val) => handleUpdateConfig({ auto_export: val })}
-                disabled={saving}
-                trackColor={{ false: COLORS.border, true: COLORS.green + '60' }}
-                thumbColor={config.auto_export ? COLORS.green : COLORS.textTertiary}
-              />
-            </View>
-
-            <View style={[styles.switchRow, { marginTop: SPACING.lg }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>Chain Verification</Text>
-                <Text style={styles.switchHint}>Hash-chain each log entry for tamper detection</Text>
-              </View>
-              <Switch
-                value={config.chain_verification}
-                onValueChange={(val) => handleUpdateConfig({ chain_verification: val })}
-                disabled={saving}
-                trackColor={{ false: COLORS.border, true: COLORS.green + '60' }}
-                thumbColor={config.chain_verification ? COLORS.green : COLORS.textTertiary}
-              />
             </View>
           </GlassCard>
         </FadeSlideIn>
@@ -396,23 +374,6 @@ const styles = StyleSheet.create({
   },
   retentionBtnTextActive: {
     color: COLORS.blue,
-  },
-
-  /* Switch row */
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  switchLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  switchHint: {
-    color: COLORS.textTertiary,
-    fontSize: 12,
-    marginTop: 2,
   },
 
   /* Verify button */
