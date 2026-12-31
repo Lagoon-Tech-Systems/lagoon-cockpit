@@ -178,3 +178,30 @@ test("a status page subscriber's webhook does not follow a redirect", async () =
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(global.fetch).toHaveBeenCalledWith(`${PUBLIC}/status`, expect.objectContaining({ redirect: "error" }));
 });
+
+describe("a status page subscriber's webhook", () => {
+  // Addresses the routes' own list let through: IPv6 loopback, IPv4-mapped loopback, shared address space.
+  const insideForms = ["http://[::1]:9000/hook", "http://[::ffff:127.0.0.1]/hook", "http://100.64.0.7/hook"];
+
+  test.each(insideForms)("is refused at creation for %s", async (webhookUrl) => {
+    const page = await post("/status-pages", { name: `Refuse ${webhookUrl}` });
+
+    const res = await post(`/status-pages/${page.body.id}/subscribers`, { webhook_url: webhookUrl });
+
+    expect(res.status).toBe(400);
+  });
+
+  test("is not called when a stored address is inside", async () => {
+    const page = await post("/status-pages", { name: "Stored inside" });
+    database
+      .prepare(
+        "INSERT INTO ext_cockpit_pro_status_subscribers (id, page_id, webhook_url, verified, verify_token) VALUES (?, ?, ?, 1, ?)",
+      )
+      .run("sub-inside", page.body.id, "http://100.64.0.7/hook", "t2");
+
+    await post(`/status-pages/${page.body.id}/incidents`, { title: "Database slow", severity: "minor" });
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
