@@ -8,12 +8,12 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  Platform,
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, withDelay, Easing } from 'react-native-reanimated';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../../src/lib/api';
+import { useServerStore } from '../../src/stores/serverStore';
 import { COLORS, RADIUS, SPACING, FONT } from '../../src/theme/tokens';
 import { GlassCard } from '../../src/components/ui/GlassCard';
 import { FeatureGate } from '../../src/edition/FeatureGate';
@@ -25,40 +25,27 @@ import { useRouteLoad } from '../../src/hooks/useRouteLoad';
 interface SsoProvider {
   id: string;
   name: string;
-  type: 'saml' | 'oidc';
-  enabled: boolean;
-  entity_id?: string;
-  sso_url?: string;
-  certificate?: string;
-  redirect_uri?: string;
-  metadata_url?: string;
+  enabled: 0 | 1;
+  entity_id: string;
+  sso_url: string;
 }
 
 interface SsoSession {
   id: string;
-  user_email?: string;
-  user_name?: string;
+  user_id: string;
   created_at: string;
-  last_active?: string;
-  ip_address?: string;
+  expires_at: string;
+  ip_address: string | null;
+  provider_name: string;
 }
 
 interface SessionsResponse {
   sessions: SsoSession[];
 }
 
-interface MetadataResponse {
-  metadata_url: string;
-}
-
 /* ---------- Constants ---------- */
 
 const ENT_API = '/api/ext/cockpit-enterprise';
-
-const TYPE_COLORS: Record<string, string> = {
-  saml: COLORS.purple,
-  oidc: COLORS.blue,
-};
 
 /* ---------- Helpers ---------- */
 
@@ -109,11 +96,9 @@ function SsoDetailContent() {
       Promise.all([
         apiFetch<SsoProvider>(`${ENT_API}/sso/providers/${id}`),
         apiFetch<SessionsResponse>(`${ENT_API}/sso/sessions`),
-        apiFetch<MetadataResponse>(`${ENT_API}/sso/metadata`).catch(() => null),
-      ]).then(([provRes, sessRes, metaRes]) => ({
+      ]).then(([provRes, sessRes]) => ({
         provider: provRes,
         sessions: sessRes.sessions ?? [],
-        metadataUrl: metaRes ? metaRes.metadata_url : null,
       })),
     [id],
   );
@@ -124,7 +109,9 @@ function SsoDetailContent() {
   );
   const provider = data?.provider ?? null;
   const sessions = data?.sessions ?? [];
-  const metadataUrl = data?.metadataUrl ?? null;
+  // The metadata route answers XML, so the screen shows its address, not its content.
+  const serverUrl = useServerStore((s) => s.getActiveUrl());
+  const metadataUrl = `${serverUrl}${ENT_API}/sso/metadata`;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -242,8 +229,6 @@ function SsoDetailContent() {
 
   if (!provider) return null;
 
-  const typeColor = TYPE_COLORS[provider.type] ?? COLORS.blue;
-
   return (
     <>
       <Stack.Screen
@@ -280,12 +265,6 @@ function SsoDetailContent() {
             </View>
 
             <View style={styles.headerBadges}>
-              <View style={[styles.badge, { backgroundColor: typeColor + '20', borderColor: typeColor }]}>
-                <Ionicons name="key-outline" size={12} color={typeColor} />
-                <Text style={[styles.badgeText, { color: typeColor }]}>
-                  {provider.type.toUpperCase()}
-                </Text>
-              </View>
               <View style={[
                 styles.badge,
                 {
@@ -331,38 +310,18 @@ function SsoDetailContent() {
           <GlassCard style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Configuration</Text>
 
-            {provider.entity_id && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Entity ID</Text>
-                <Text style={styles.configValue} numberOfLines={2}>{provider.entity_id}</Text>
-              </View>
-            )}
-            {provider.sso_url && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>SSO URL</Text>
-                <Text style={styles.configValue} numberOfLines={2}>{provider.sso_url}</Text>
-              </View>
-            )}
-            {provider.redirect_uri && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Redirect URI</Text>
-                <Text style={styles.configValue} numberOfLines={2}>{provider.redirect_uri}</Text>
-              </View>
-            )}
-            {metadataUrl && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Metadata URL</Text>
-                <Text style={styles.configValue} numberOfLines={2}>{metadataUrl}</Text>
-              </View>
-            )}
-            {provider.certificate && (
-              <View style={styles.configRow}>
-                <Text style={styles.configLabel}>Certificate</Text>
-                <Text style={styles.configValueMono} numberOfLines={3}>
-                  {provider.certificate.substring(0, 80)}...
-                </Text>
-              </View>
-            )}
+            <View style={styles.configRow}>
+              <Text style={styles.configLabel}>Entity ID</Text>
+              <Text style={styles.configValue} numberOfLines={2}>{provider.entity_id}</Text>
+            </View>
+            <View style={styles.configRow}>
+              <Text style={styles.configLabel}>SSO URL</Text>
+              <Text style={styles.configValue} numberOfLines={2}>{provider.sso_url}</Text>
+            </View>
+            <View style={styles.configRow}>
+              <Text style={styles.configLabel}>Metadata URL</Text>
+              <Text style={styles.configValue} selectable>{metadataUrl}</Text>
+            </View>
           </GlassCard>
         </FadeSlideIn>
 
@@ -389,13 +348,14 @@ function SsoDetailContent() {
                   <View style={styles.sessionHeader}>
                     <Ionicons name="person-circle-outline" size={16} color={COLORS.blue} />
                     <Text style={styles.sessionUser} numberOfLines={1}>
-                      {session.user_email ?? session.user_name ?? 'Unknown user'}
+                      {session.user_id}
                     </Text>
                   </View>
                   <View style={styles.sessionDetails}>
                     <Text style={styles.sessionTime}>
-                      {formatDateTime(session.created_at)}
+                      Expires {formatDateTime(session.expires_at)}
                     </Text>
+                    <Text style={styles.sessionIp}>via {session.provider_name}</Text>
                     {session.ip_address && (
                       <Text style={styles.sessionIp}>{session.ip_address}</Text>
                     )}
@@ -532,12 +492,6 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontSize: 13,
     lineHeight: 18,
-  },
-  configValueMono: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    lineHeight: 16,
   },
 
   /* Sessions */

@@ -21,11 +21,9 @@ import { sanitizeErrorMessage } from '../../src/lib/errors';
 interface SsoProvider {
   id: string;
   name: string;
-  type: 'saml' | 'oidc';
-  enabled: boolean;
+  enabled: 0 | 1;
   entity_id?: string;
   sso_url?: string;
-  session_count?: number;
 }
 
 interface SsoListResponse {
@@ -35,11 +33,6 @@ interface SsoListResponse {
 /* ---------- Constants ---------- */
 
 const ENT_API = '/api/ext/cockpit-enterprise';
-
-const TYPE_COLORS: Record<string, string> = {
-  saml: COLORS.purple,
-  oidc: COLORS.blue,
-};
 
 /* ---------- Staggered Animation ---------- */
 
@@ -102,9 +95,6 @@ function SsoListContent() {
   };
 
   const renderProvider = ({ item, index }: { item: SsoProvider; index: number }) => {
-    const typeColor = TYPE_COLORS[item.type] ?? COLORS.blue;
-    const sessionCount = item.session_count ?? 0;
-
     return (
       <FadeSlideIn delay={index * 50}>
         <TouchableOpacity
@@ -113,16 +103,10 @@ function SsoListContent() {
           onPress={() => router.push(`/manage/sso-detail?id=${item.id}`)}
         >
           <View style={styles.cardBody}>
-            {/* Name + type badge */}
             <View style={styles.cardHeaderRow}>
               <Text style={styles.cardName} numberOfLines={1}>
                 {item.name}
               </Text>
-              <View style={[styles.badge, { backgroundColor: typeColor + '20', borderColor: typeColor }]}>
-                <Text style={[styles.badgeText, { color: typeColor }]}>
-                  {item.type.toUpperCase()}
-                </Text>
-              </View>
             </View>
 
             {/* Status row */}
@@ -137,15 +121,6 @@ function SsoListContent() {
               ]}>
                 {item.enabled ? 'Enabled' : 'Disabled'}
               </Text>
-
-              <View style={{ flex: 1 }} />
-
-              <View style={styles.sessionBadge}>
-                <Ionicons name="people-outline" size={12} color={COLORS.textTertiary} />
-                <Text style={styles.sessionText}>
-                  {sessionCount} session{sessionCount !== 1 ? 's' : ''}
-                </Text>
-              </View>
             </View>
           </View>
 
@@ -220,7 +195,7 @@ function SsoListContent() {
               />
               <Text style={styles.emptyText}>No SSO providers</Text>
               <Text style={styles.emptySubtext}>
-                Add a SAML or OIDC provider to enable single sign-on
+                Add a SAML provider to enable single sign-on
               </Text>
             </View>
           }
@@ -310,15 +285,6 @@ const styles = StyleSheet.create({
   enabledText: {
     fontSize: 12,
     fontWeight: '600',
-  },
-  sessionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  sessionText: {
-    color: COLORS.textTertiary,
-    fontSize: 12,
   },
 
   /* Skeleton */
