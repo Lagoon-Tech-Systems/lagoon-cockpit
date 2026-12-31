@@ -109,3 +109,66 @@ test("pause and resume flip enabled", async () => {
   await request(app).post(`/monitors/${monitor.id}/resume`);
   expect((await request(app).get(`/monitors/${monitor.id}`)).body.monitor.enabled).toBe(1);
 });
+
+describe("targets that are not URLs", () => {
+  const dns = require("dns");
+  const net = require("net");
+
+  beforeEach(() => {
+    jest.spyOn(dns.promises, "lookup").mockResolvedValue([{ address: "203.0.113.20", family: 4 }]);
+    jest.spyOn(dns.promises, "resolve").mockResolvedValue(["203.0.113.20"]);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  test("a tcp monitor takes a name and a port", async () => {
+    const monitor = await createMonitor({ name: "Database by name", type: "tcp", url: "db.example.test:5432" });
+    expect(monitor.url).toBe("db.example.test:5432");
+  });
+
+  test("a tcp check connects to the name and port it was given", async () => {
+    const monitor = await createMonitor({ name: "Database check", type: "tcp", url: "db.example.test:5432" });
+    // The test's own request to the app also opens a socket: only the probe's call is replaced.
+    const realConnect = net.Socket.prototype.connect;
+    const connect = jest.spyOn(net.Socket.prototype, "connect").mockImplementation(function (...args) {
+      if (typeof args[0] !== "number") return realConnect.apply(this, args);
+      setImmediate(args[2]);
+      return this;
+    });
+
+    const res = await request(app).post(`/monitors/${monitor.id}/check`);
+
+    expect(connect).toHaveBeenCalledWith(5432, "db.example.test", expect.any(Function));
+    expect(res.body.status).toBe("up");
+  });
+
+  test("a dns monitor takes a bare name", async () => {
+    const monitor = await createMonitor({ name: "Zone", type: "dns", url: "example.test" });
+    expect(monitor.url).toBe("example.test");
+
+    const res = await request(app).post(`/monitors/${monitor.id}/check`);
+
+    expect(dns.promises.resolve).toHaveBeenCalledWith("example.test");
+    expect(res.body.status).toBe("up");
+  });
+
+  test("a tcp name that resolves inside is refused", async () => {
+    dns.promises.lookup.mockResolvedValue([{ address: "10.0.0.5", family: 4 }]);
+
+    const res = await request(app).post("/monitors").send({ name: "Inside", type: "tcp", url: "db.example.test:5432" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("Target resolves to private IP");
+  });
+
+  test.each([
+    ["tcp", "db.example.test"],
+    ["http", "db.example.test:5432"],
+    ["http", "example.test"],
+    ["dns", "exa mple.test"],
+  ])("a %s monitor refuses %s", async (type, url) => {
+    const res = await request(app).post("/monitors").send({ name: "Wrong form", type, url });
+
+    expect(res.status).toBe(400);
+  });
+});
