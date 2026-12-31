@@ -4,7 +4,7 @@
 
 # Lagoon Cockpit
 
-**The only self-hosted, mobile-first Docker management app.**
+**Self-hosted, mobile-first Docker management.**
 
 Monitor, manage, and automate your infrastructure from your phone — no SSH required.
 
@@ -54,7 +54,7 @@ Portainer and Rancher are powerful, but they're desktop web UIs. When your serve
 | Feature | Lagoon Cockpit | Portainer | Rancher |
 |---------|:-:|:-:|:-:|
 | Native mobile app (iOS/Android) | ✅ | ❌ | ❌ |
-| CLI companion | ✅ 25+ commands | ❌ | ✅ |
+| CLI companion | ✅ | ❌ | ✅ |
 | Multi-server from one app | ✅ | ✅ (paid) | ✅ |
 | Windows Server support | ✅ | ❌ | ❌ |
 | Biometric lock (Face ID / fingerprint) | ✅ | ❌ | ❌ |
@@ -76,24 +76,56 @@ Portainer and Rancher are powerful, but they're desktop web UIs. When your serve
 
 ## Quick Start
 
+You need a Linux server with Docker and `openssl`. Run these commands on the server:
+
 ```bash
-# One command to deploy
+# 1. Build the image from the source
+docker build -t lagoon-cockpit "https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git#main:packages/api"
+
+# 2. Create the keys, in a file only you can read. An existing file is left as it is
+test -e cockpit.env || (umask 077; printf 'API_KEY=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > cockpit.env)
+
+# 3. Start Cockpit, reachable from this server only
 docker run -d \
   --name cockpit \
-  -e API_KEY=your-secret-key \
-  -e JWT_SECRET=$(openssl rand -hex 32) \
+  --restart unless-stopped \
+  --env-file cockpit.env \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /proc:/host/proc:ro \
-  -p 3000:3000 \
-  ghcr.io/lagoon-tech-systems/cockpit:latest
+  -v cockpit_data:/app/data \
+  -p 127.0.0.1:3000:3000 \
+  lagoon-cockpit
 ```
 
-Then connect from the mobile app or CLI:
+Check it from the server with the CLI (needs Node.js):
 
 ```bash
-npx lagoon-cockpit-cli connect http://your-server:3000 your-secret-key
+npx lagoon-cockpit-cli connect http://127.0.0.1:3000 "$(sed -n 's/^API_KEY=//p' cockpit.env)"
 npx lagoon-cockpit-cli overview
 ```
+
+Keep `cockpit.env`. Its `JWT_SECRET` also encrypts the integration settings that Cockpit saves, so those cannot be read with a new one.
+
+### Connect your phone
+
+**Cockpit controls Docker, so whoever signs in to it can control the server. Do not publish port 3000 on a public address.** Docker can open a published port even when a firewall such as `ufw` blocks it. Use one of these:
+
+- **A private network** (Tailscale or WireGuard, for example), with the server and the phone on it. Remove the container with `docker rm -f cockpit`, then run step 3 again with the server's private address in place of `127.0.0.1` in the `-p` line. In the Android app, connect to `http://<private address>:3000`. A page opened over `https://` in a browser cannot use this address.
+- **An HTTPS reverse proxy** installed on the server itself, which forwards to `127.0.0.1:3000`. Add `TRUST_PROXY=1` to `cockpit.env`, remove the container with `docker rm -f cockpit` and run step 3 again. In the app, connect to the proxy's `https://` address.
+
+The key to enter in the app is the `API_KEY` value in `cockpit.env`. Removing the container does not remove its data, which is in the `cockpit_data` volume.
+
+### Update
+
+```bash
+docker build --pull --no-cache -t lagoon-cockpit "https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git#main:packages/api"
+docker rm -f cockpit
+```
+
+Then run step 3 again, with the address you chose.
+
+With [Docker Compose](#docker-compose), run `docker compose up -d` in place of `docker rm` and step 3. The same command applies a change to `cockpit.env` or to the address.
 
 ---
 
@@ -119,7 +151,7 @@ npx lagoon-cockpit-cli overview
 | **SSL Monitoring** | Certificate expiry countdown |
 | **Endpoint Probing** | HTTP health checks with response times |
 | **Biometric Lock** | Face ID / fingerprint with auto-lock |
-| **CLI Tool** | 25+ terminal commands |
+| **CLI Tool** | Overview, containers, stacks, logs and exec from a terminal |
 | **Prometheus Export** | 37+ metrics at `/metrics` |
 | **Data Integrations** | Connect Prometheus, Grafana, or any JSON API |
 
@@ -184,14 +216,21 @@ See [SECURITY.md](SECURITY.md) for the full security architecture.
 
 ## Self-Hosting
 
-### Docker Compose (Recommended)
+### Docker Compose
+
+Use this in place of step 3 of the [Quick Start](#quick-start), in the folder that holds `cockpit.env`. If you already ran step 3, remove that container first with `docker rm -f cockpit`: the data stays, and Compose uses the same volume. The same rule applies to the address under `ports`: loopback or private, never public.
 
 ```yaml
 services:
   cockpit:
-    image: ghcr.io/lagoon-tech-systems/cockpit:latest
+    image: lagoon-cockpit
+    pull_policy: never # built in step 1 of the Quick Start
     restart: unless-stopped
-    env_file: .env
+    env_file: cockpit.env
+    group_add:
+      - "988" # replace with the number that `stat -c %g /var/run/docker.sock` prints
+    ports:
+      - "127.0.0.1:3000:3000"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /proc:/host/proc:ro
@@ -204,11 +243,12 @@ services:
 
 volumes:
   cockpit_data:
+    name: cockpit_data
 ```
 
 ### Running a Given Commit
 
-`latest` and the version tags follow the releases. Every commit on `main` also has its own image, built and checked by CI, named after the commit:
+`latest` and the version tags follow the releases. Every commit on `main` also has its own image, built and checked by CI, named after the commit. Pulling these images needs a GitHub account with access to them for now ([#176](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit/issues/176)). Without one, build from the source as in the [Quick Start](#quick-start).
 
 ```bash
 docker pull ghcr.io/lagoon-tech-systems/cockpit:sha-<full commit id>
@@ -306,7 +346,7 @@ Cockpit exports 37+ metrics at `/metrics` for Prometheus scraping. Set `METRICS_
 |--------|-------|
 | Memory usage | ~22 MB / 256 MB limit |
 | CPU usage | ~0% at idle |
-| Image size | ~120 MB (node:20-alpine) |
+| Image size | ~290 MB on disk (node:22-alpine) |
 | Dependencies | 5 npm packages |
 | Startup time | < 2 seconds |
 
