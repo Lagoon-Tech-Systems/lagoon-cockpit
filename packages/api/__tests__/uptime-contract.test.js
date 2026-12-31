@@ -126,7 +126,8 @@ describe("targets that are not URLs", () => {
     expect(monitor.url).toBe("db.example.test:5432");
   });
 
-  test("a tcp check connects to the name and port it was given", async () => {
+  // The name is resolved once: a second lookup at connect time could answer with another address.
+  test("a tcp check connects to the address that was checked, on the port it was given", async () => {
     const monitor = await createMonitor({ name: "Database check", type: "tcp", url: "db.example.test:5432" });
     // The test's own request to the app also opens a socket: only the probe's call is replaced.
     const realConnect = net.Socket.prototype.connect;
@@ -138,7 +139,7 @@ describe("targets that are not URLs", () => {
 
     const res = await request(app).post(`/monitors/${monitor.id}/check`);
 
-    expect(connect).toHaveBeenCalledWith(5432, "db.example.test", expect.any(Function));
+    expect(connect).toHaveBeenCalledWith(5432, "203.0.113.20", expect.any(Function));
     expect(res.body.status).toBe("up");
   });
 

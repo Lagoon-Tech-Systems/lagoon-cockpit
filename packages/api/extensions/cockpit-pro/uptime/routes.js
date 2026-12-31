@@ -144,14 +144,16 @@ async function probeHTTP(monitor, start) {
 }
 
 async function probeTCP(monitor, start) {
+  // The connection goes to the address that was checked, not to a second lookup of the name.
+  let host;
   try {
-    await validateTarget("tcp", monitor.url);
+    host = await validateTarget("tcp", monitor.url);
   } catch (err) {
     return { status: "down", responseTime: 0, statusCode: null, error: err.message };
   }
 
   return new Promise((resolve) => {
-    const { hostname: host, port } = parseTarget("tcp", monitor.url);
+    const { port } = parseTarget("tcp", monitor.url);
     const socket = new net.Socket();
     const timer = setTimeout(() => {
       socket.destroy();
@@ -379,6 +381,7 @@ function parseTarget(type, target) {
   }
 }
 
+// Returns an address that passed the check, for a caller that connects by address.
 async function validateTarget(type, target) {
   const parsed = parseTarget(type, target);
   if (!parsed) throw new Error("Target has no host");
@@ -387,7 +390,7 @@ async function validateTarget(type, target) {
   // Direct IP check
   if (net.isIP(hostname)) {
     if (isPrivateIp(hostname)) throw new Error("Target resolves to private IP");
-    return;
+    return hostname;
   }
 
   // DNS resolution check
@@ -397,6 +400,7 @@ async function validateTarget(type, target) {
   for (const { address } of addresses) {
     if (isPrivateIp(address)) throw new Error("Target resolves to private IP");
   }
+  return addresses[0].address;
 }
 
 // Redirects are followed by hand, so that every address on the way passes the check.
