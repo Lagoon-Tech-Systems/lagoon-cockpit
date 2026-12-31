@@ -138,7 +138,7 @@ const cases: ScreenCase[] = [
     name: 'role',
     Screen: RolesDetailScreen,
     answers: (id, w) => ({
-      [`${ENT}/roles/${id}`]: { id, name: `${w} role`, permissions: [] },
+      [`${ENT}/roles/${id}`]: { id, name: `${w} role`, is_system: 0, permissions: {} },
       [`${ENT}/roles/${id}/users`]: { users: [] },
     }),
   },
