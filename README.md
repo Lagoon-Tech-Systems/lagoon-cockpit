@@ -58,7 +58,6 @@ Portainer and Rancher are powerful, but they're desktop web UIs. When your serve
 | Multi-server from one app | ✅ | ✅ (paid) | ✅ |
 | Windows Server support | ✅ | ❌ | ❌ |
 | Biometric lock (Face ID / fingerprint) | ✅ | ❌ | ❌ |
-| Push notifications | ✅ | ❌ | ❌ |
 | Custom alert rules | ✅ | ❌ | ✅ |
 | Webhook integrations (Slack/Discord/n8n) | ✅ | ✅ | ✅ |
 | Scheduled container actions (cron) | ✅ | ❌ | ❌ |
@@ -157,21 +156,19 @@ With [Docker Compose](#docker-compose), run `docker compose up -d` in place of `
 
 ### Pro & Enterprise
 
+Incidents, status pages, uptime monitoring, SLA tracking and ChatOps are extensions in `packages/api/extensions`. They need a license key, and no Docker image built from this repository includes them.
+
 | Feature | Pro | Enterprise |
 |---------|-----|-----------|
-| Advanced Push Channels | Yes | Yes |
-| Incident Management | Yes | War Room + Postmortem |
-| Automated Remediation | 10 rules | Unlimited + Runbooks |
-| Status Pages | 3 | Unlimited + Custom Domain |
+| Incident Management | Yes | Yes |
+| Status Pages (public JSON feed) | 3 | Unlimited |
 | Uptime Monitoring | 25 endpoints | Unlimited |
-| SLA Tracking | Basic | Full PDF Export |
-| ChatOps | Telegram + Slack | + WhatsApp |
+| SLA Tracking | Yes | Yes |
+| ChatOps (messages you send yourself) | Telegram + Slack | Telegram + Slack |
 | Multi-Server | 20 servers | Unlimited |
-| RBAC | 5 users | Unlimited + Custom Roles |
-| Audit Trail | 30 days | Unlimited + Export |
-| Data Integrations | 10 | Unlimited + Datadog, CloudWatch, PagerDuty |
-| SSO/SAML | - | Yes |
-| White-Label | - | Yes |
+| RBAC (admin, operator, viewer) | 5 users | Unlimited |
+| Audit Trail | 90 days, or what `AUDIT_RETENTION_DAYS` sets | 90 days, or what `AUDIT_RETENTION_DAYS` sets |
+| Data Integrations | 10 | Unlimited |
 
 ---
 
@@ -310,7 +307,6 @@ Cockpit natively pulls data from external monitoring sources:
 | Datadog | Pro | Datadog API |
 | CloudWatch | Pro | AWS API |
 | PagerDuty | Pro | PagerDuty API |
-| Custom Webhook | Pro | Inbound HTTP push |
 
 ```bash
 # Add a Prometheus integration via CLI
