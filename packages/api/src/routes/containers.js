@@ -223,7 +223,20 @@ router.post("/api/containers/bulk", requireAuth, requireRole("admin", "operator"
   }
 });
 
-// ── Nuke & Rebuild ───────────────────────────────────────
+// ── Remove & Pull ────────────────────────────────────────
+// A digest follows "@". A tag follows the last colon, unless that colon belongs
+// to a registry port, which always has a slash after it.
+function splitImageName(image) {
+  const [name, digest] = image.split("@");
+  const colon = name.lastIndexOf(":");
+  const hasTag = colon > name.lastIndexOf("/");
+  return {
+    fromImage: hasTag ? name.slice(0, colon) : name,
+    tag: digest || (hasTag ? name.slice(colon + 1) : "latest"),
+  };
+}
+
+// The path says "rebuild" for the apps already installed. Nothing is recreated.
 router.post(
   "/api/containers/:id/rebuild",
   requireAuth,
@@ -244,16 +257,16 @@ router.post(
       const { dockerAPI } = require("../docker/client");
       await dockerAPI("DELETE", `/containers/${req.params.id}`, null, { query: { force: "true" } });
 
-      // Pull latest image
+      // Pull the image again
       await dockerAPI("POST", "/images/create", null, {
-        query: { fromImage: imageName.split(":")[0], tag: imageName.split(":")[1] || "latest" },
+        query: splitImageName(imageName),
         timeout: 120000,
       });
 
       auditLog(req.user.id, "container.rebuild", req.params.id, `Image: ${imageName}`);
       res.json({
         ok: true,
-        message: `Container ${name} removed and image ${imageName} pulled. Recreate via docker-compose up -d.`,
+        message: `Container ${name} was removed and image ${imageName} pulled. It is not running: recreate it on the host, for example from its compose file.`,
       });
     } catch (err) {
       res.status(500).json({ error: safeError(err, "Rebuild failed") });
