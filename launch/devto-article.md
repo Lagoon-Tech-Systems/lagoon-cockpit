@@ -34,7 +34,7 @@ Lagoon Cockpit is an open-source, mobile-native command center for Docker infras
 
 1. **A lightweight API agent** (`cockpit-api`) — a Docker container that runs on your server and talks to the Docker Engine via the unix socket
 2. **A native mobile app** — built with Expo/React Native, designed for phone screens with biometric lock
-3. **A CLI** — 25+ commands for terminal workflows (`npx lagoon-cockpit-cli`)
+3. **A CLI** — overview, containers, stacks, logs and exec from a terminal (`npx lagoon-cockpit-cli`)
 
 ```
 Phone (Expo app) / CLI / PWA
@@ -148,30 +148,16 @@ This means the API doesn't need to mount your compose files — it discovers sta
 
 ## Quick Start
 
-### Deploy the API (one command)
+### Deploy the API
 
-```bash
-docker run -d \
-  -e API_KEY=your-key \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  ghcr.io/lagoon-tech-systems/cockpit:latest
-```
+Follow the [Quick Start in the README](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit#quick-start): build the image from the source, create the keys, start the container. A Docker Compose version is there too.
 
-Or with Docker Compose for production setups:
-
-```bash
-git clone https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git
-cd lagoon-cockpit/packages/api
-cp .env.example .env
-# Edit .env: set API_KEY, JWT_SECRET, SERVER_NAME
-docker compose up -d
-```
-
-The container joins your Docker network with no public ports. Access it via your VPN or reverse proxy.
+At first only the server itself can reach the API. To connect your phone, use a VPN or an HTTPS reverse proxy; the README explains both.
 
 ### Run the Mobile App
 
 ```bash
+git clone https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git
 cd lagoon-cockpit/packages/app
 npm install
 npx expo start

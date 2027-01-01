@@ -78,7 +78,7 @@ The app connects to any number of Cockpit API instances — add your production 
 
 ### 3. A CLI companion
 
-25+ commands for terminal workflows: `npx lagoon-cockpit-cli ps`, `cockpit logs`, `cockpit exec` — everything the mobile app does, from your terminal.
+Overview, containers, stacks, logs and exec from your terminal: `npx lagoon-cockpit-cli ps`, `cockpit logs`, `cockpit exec`.
 
 ## What you can do from your phone
 
@@ -112,14 +112,7 @@ This is the part that kept me up at night. You're exposing Docker socket control
 
 ## Deployment
 
-One command:
-
-```bash
-docker run -d \
-  -e API_KEY=your-key \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  ghcr.io/lagoon-tech-systems/cockpit:latest
-```
+Follow the [Quick Start](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit#quick-start): build the image from the source, create the keys, start the container. At first only the server itself can reach it, and the guide shows two safe ways to connect your phone.
 
 ~22MB RAM. 0% CPU at idle. Connect from the mobile app or CLI and you're managing your infrastructure from your pocket.
 

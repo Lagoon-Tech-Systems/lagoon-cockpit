@@ -26,8 +26,7 @@ What you can do from your phone:
 - Multi-server—manage multiple VPS from one app
 - Role-based access for teams (admin/operator/viewer)
 
-The API is a single Docker container (~22MB RAM). Deploys in one command:
-docker run ghcr.io/lagoon-tech-systems/cockpit:latest
+The API is a single Docker container (~22MB RAM). The Quick Start in the repo installs it in three steps.
 
 Or use the CLI: npx lagoon-cockpit-cli overview
 
