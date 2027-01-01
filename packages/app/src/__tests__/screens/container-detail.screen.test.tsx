@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import ContainerDetailScreen from '../../../app/containers/[id]';
+import { useServerStore } from '../../stores/serverStore';
 
 const mockApiFetch = jest.fn();
 jest.mock('../../lib/api', () => ({ apiFetch: (...a: unknown[]) => mockApiFetch(...a) }));
@@ -50,4 +51,17 @@ it('keeps the container the route names when an earlier answer arrives late', as
   await act(async () => answerFirst(detail('web', 'nginx:1.27')));
   expect(screen.queryByText('nginx:1.27')).toBeNull();
   expect(screen.getByText('postgres:17')).toBeTruthy();
+});
+
+it('names the admin action for what it does, and says the container will not be running', async () => {
+  useServerStore.setState({ userRole: 'admin' });
+  mockApiFetch.mockResolvedValueOnce(detail('web', 'nginx:1.27'));
+  await render(<ContainerDetailScreen />);
+  await screen.findByText('nginx:1.27');
+
+  expect(screen.queryByText('Rebuild')).toBeNull();
+  await act(async () => fireEvent.press(screen.getByText('Remove & pull')));
+
+  expect(screen.getByText(/will not be running/)).toBeTruthy();
+  expect(screen.queryByText(/Rebuild/)).toBeNull();
 });

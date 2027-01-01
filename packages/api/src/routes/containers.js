@@ -223,7 +223,20 @@ router.post("/api/containers/bulk", requireAuth, requireRole("admin", "operator"
   }
 });
 
-// ── Nuke & Rebuild ───────────────────────────────────────
+// ── Remove & Pull ────────────────────────────────────────
+// A digest follows "@". A tag follows the last colon, unless that colon belongs
+// to a registry port, which always has a slash after it.
+function splitImageName(image) {
+  const [name, digest] = image.split("@");
+  const colon = name.lastIndexOf(":");
+  const hasTag = colon > name.lastIndexOf("/");
+  return {
+    fromImage: hasTag ? name.slice(0, colon) : name,
+    tag: digest || (hasTag ? name.slice(colon + 1) : "latest"),
+  };
+}
+
+// The path says "rebuild" for the apps already installed. Nothing is recreated.
 router.post(
   "/api/containers/:id/rebuild",
   requireAuth,
@@ -244,19 +257,26 @@ router.post(
       const { dockerAPI } = require("../docker/client");
       await dockerAPI("DELETE", `/containers/${req.params.id}`, null, { query: { force: "true" } });
 
-      // Pull latest image
-      await dockerAPI("POST", "/images/create", null, {
-        query: { fromImage: imageName.split(":")[0], tag: imageName.split(":")[1] || "latest" },
-        timeout: 120000,
-      });
+      // Pull the image again. The container is already gone, so a failure here says so.
+      try {
+        await dockerAPI("POST", "/images/create", null, {
+          query: splitImageName(imageName),
+          timeout: 120000,
+        });
+      } catch (err) {
+        console.error("[API] Image pull failed:", err.message);
+        return res.status(500).json({
+          error: `Container ${name} was removed, but image ${imageName} could not be pulled.`,
+        });
+      }
 
       auditLog(req.user.id, "container.rebuild", req.params.id, `Image: ${imageName}`);
       res.json({
         ok: true,
-        message: `Container ${name} removed and image ${imageName} pulled. Recreate via docker-compose up -d.`,
+        message: `Container ${name} was removed and image ${imageName} pulled. It is not running: recreate it on the host, for example from its compose file.`,
       });
     } catch (err) {
-      res.status(500).json({ error: safeError(err, "Rebuild failed") });
+      res.status(500).json({ error: safeError(err, "Remove and pull failed") });
     }
   },
 );
