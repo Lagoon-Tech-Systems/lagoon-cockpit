@@ -87,7 +87,7 @@ async function performCheck(monitor) {
 
 async function probeHTTP(monitor, start) {
   try {
-    await validateTargetUrl(monitor.url);
+    await validateTarget("http", monitor.url);
   } catch (err) {
     return { status: "down", responseTime: 0, statusCode: null, error: err.message };
   }
@@ -144,24 +144,19 @@ async function probeHTTP(monitor, start) {
 }
 
 async function probeTCP(monitor, start) {
+  // The socket gets the addresses that were checked, not a second lookup of the name.
+  let checked;
   try {
-    await validateTargetUrl(monitor.url);
+    checked = await validateTarget("tcp", monitor.url);
   } catch (err) {
     return { status: "down", responseTime: 0, statusCode: null, error: err.message };
   }
 
   return new Promise((resolve) => {
-    let parsed;
-    try {
-      parsed = new URL(monitor.url);
-    } catch (_) {
-      // Try as host:port
-      const parts = monitor.url.split(":");
-      parsed = { hostname: parts[0], port: parseInt(parts[1] || "80", 10) };
-    }
-
-    const host = parsed.hostname;
-    const port = parseInt(parsed.port || "80", 10);
+    const { hostname: host, port } = parseTarget("tcp", monitor.url);
+    // Node asks for every address when it may try several, and for one otherwise.
+    const lookup = (_name, opts, done) =>
+      opts.all ? done(null, checked) : done(null, checked[0].address, checked[0].family);
     const socket = new net.Socket();
     const timer = setTimeout(() => {
       socket.destroy();
@@ -169,7 +164,7 @@ async function probeTCP(monitor, start) {
       resolve({ status: "down", responseTime, statusCode: null, error: `TCP timeout after ${monitor.timeout_ms}ms` });
     }, monitor.timeout_ms);
 
-    socket.connect(port, host, () => {
+    socket.connect({ host, port, lookup }, () => {
       clearTimeout(timer);
       const responseTime = Date.now() - start;
       socket.destroy();
@@ -192,13 +187,9 @@ async function probeTCP(monitor, start) {
 
 async function probeDNS(monitor) {
   const start = Date.now();
-  let hostname;
-  try {
-    const parsed = new URL(monitor.url);
-    hostname = parsed.hostname;
-  } catch (_) {
-    hostname = monitor.url;
-  }
+  const parsed = parseTarget("dns", monitor.url);
+  if (!parsed) return { status: "down", responseTime: 0, statusCode: null, error: "Target has no host" };
+  const { hostname } = parsed;
 
   const timeoutPromise = new Promise((_, reject) =>
     setTimeout(() => reject(new Error(`DNS timeout after ${monitor.timeout_ms}ms`)), monitor.timeout_ms)
@@ -375,33 +366,37 @@ function stop() {
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function validateURL(url) {
-  if (!url || typeof url !== "string") return false;
+// What a monitor points at: a URL for http, host:port for tcp, a name for dns.
+// tcp and dns also take a URL, as they always have. Returns null for any other form.
+function parseTarget(type, target) {
+  if (typeof target !== "string") return null;
+  const text = target.trim();
+  if (type === "tcp") {
+    const hostPort = /^([\w.-]+):(\d+)$/.exec(text);
+    if (hostPort) {
+      const port = parseInt(hostPort[2], 10);
+      return port >= 1 && port <= 65535 ? { hostname: hostPort[1], port } : null;
+    }
+  }
+  if (type === "dns" && /^[\w.-]+$/.test(text)) return { hostname: text };
   try {
-    new URL(url);
-    return true;
+    const parsed = new URL(text);
+    return parsed.hostname ? { hostname: parsed.hostname, port: parseInt(parsed.port || "80", 10) } : null;
   } catch (_) {
-    // Allow host:port for TCP
-    return /^[\w.-]+:\d+$/.test(url);
+    return null;
   }
 }
 
-async function validateTargetUrl(urlStr) {
-  let parsed;
-  try {
-    parsed = new URL(urlStr);
-  } catch (_) {
-    // Handle host:port format for TCP
-    const parts = urlStr.split(":");
-    parsed = { hostname: parts[0] };
-  }
-  const hostname = parsed.hostname;
-  if (!hostname) throw new Error("Target has no host");
+// Returns the addresses that passed the check, for a caller that connects to them.
+async function validateTarget(type, target) {
+  const parsed = parseTarget(type, target);
+  if (!parsed) throw new Error("Target has no host");
+  const { hostname } = parsed;
 
   // Direct IP check
   if (net.isIP(hostname)) {
     if (isPrivateIp(hostname)) throw new Error("Target resolves to private IP");
-    return;
+    return [{ address: hostname, family: net.isIP(hostname) }];
   }
 
   // DNS resolution check
@@ -411,11 +406,12 @@ async function validateTargetUrl(urlStr) {
   for (const { address } of addresses) {
     if (isPrivateIp(address)) throw new Error("Target resolves to private IP");
   }
+  return addresses;
 }
 
 // Redirects are followed by hand, so that every address on the way passes the check.
 async function fetchCheckingEachHop(url, opts, hopsLeft = 5) {
-  await validateTargetUrl(url);
+  await validateTarget("http", url);
   const resp = await fetch(url, { ...opts, redirect: "manual" });
   const location = resp.headers.get("location");
   if (resp.status < 300 || resp.status >= 400 || !location) return resp;
@@ -469,13 +465,12 @@ router.post("/monitors", requireRole("admin", "operator"), async (req, res) => {
     if (!name || typeof name !== "string" || !name.trim()) {
       return res.status(400).json({ error: "name is required" });
     }
-    if (!url || !validateURL(url)) {
-      return res.status(400).json({ error: "A valid url is required" });
-    }
-
     const monitorType = type || "http";
     if (!["http", "tcp", "dns"].includes(monitorType)) {
       return res.status(400).json({ error: "type must be http, tcp, or dns" });
+    }
+    if (!url || !parseTarget(monitorType, url)) {
+      return res.status(400).json({ error: "A valid url is required" });
     }
 
     const monitorMethod = method || "GET";
@@ -494,7 +489,7 @@ router.post("/monitors", requireRole("admin", "operator"), async (req, res) => {
 
     // SSRF protection: validate target does not resolve to private IP
     try {
-      await validateTargetUrl(url);
+      await validateTarget(monitorType, url);
     } catch (ssrfErr) {
       return res.status(400).json({ error: ssrfErr.message });
     }
@@ -553,20 +548,21 @@ router.put("/monitors/:id", requireRole("admin", "operator"), async (req, res) =
 
     const { name, url, type, method, expected_status, timeout_ms, interval_seconds, headers, body, enabled } = req.body;
 
-    if (url && !validateURL(url)) {
-      return res.status(400).json({ error: "Invalid url" });
+    if (type && !["http", "tcp", "dns"].includes(type)) {
+      return res.status(400).json({ error: "type must be http, tcp, or dns" });
     }
-
-    // H3: SSRF protection on URL update (mirrors POST validation)
-    if (url) {
+    // A new target, or a new type for the old target, is checked as at creation.
+    if (url || type) {
+      const newType = type || monitor.type;
+      const newUrl = url || monitor.url;
+      if (!parseTarget(newType, newUrl)) {
+        return res.status(400).json({ error: "Invalid url" });
+      }
       try {
-        await validateTargetUrl(url);
+        await validateTarget(newType, newUrl);
       } catch (ssrfErr) {
         return res.status(400).json({ error: ssrfErr.message });
       }
-    }
-    if (type && !["http", "tcp", "dns"].includes(type)) {
-      return res.status(400).json({ error: "type must be http, tcp, or dns" });
     }
     if (method && !["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(method)) {
       return res.status(400).json({ error: "Invalid HTTP method" });
@@ -825,7 +821,7 @@ router.post("/monitors/:id/check", requireRole("admin", "operator"), async (req,
 
     // SSRF protection at manual check time
     try {
-      await validateTargetUrl(monitor.url);
+      await validateTarget(monitor.type, monitor.url);
     } catch (ssrfErr) {
       return res.status(400).json({ error: ssrfErr.message });
     }
