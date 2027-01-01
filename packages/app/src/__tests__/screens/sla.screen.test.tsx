@@ -144,4 +144,21 @@ describe('SLA detail', () => {
     expect(screen.getByText('1h 30m')).toBeTruthy();
     expect(screen.getByText('99.2% uptime against a 99.9% target')).toBeTruthy();
   });
+
+  it('reads the period dates and a breach time as UTC', async () => {
+    mockParams = { id: 's1' };
+    answer({
+      [`${PRO}/sla/definitions/s1`]: { definition: DEFINITION, current_period: PERIOD },
+      [`${PRO}/sla/definitions/s1/budget`]: BUDGET,
+      [`${PRO}/sla/definitions/s1/breaches`]: { breaches: [BREACH], limit: 50, offset: 0 },
+    });
+    await render(<SlaDetailScreen />);
+
+    const day = (utc: string) =>
+      new Date(utc).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const minute = (utc: string) =>
+      new Date(utc).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    expect(await screen.findByText(`${day('2026-11-01T00:00:00Z')} — ${day('2026-11-30T23:59:59Z')}`)).toBeTruthy();
+    expect(screen.getByText(minute('2026-10-20T14:00:00Z'))).toBeTruthy();
+  });
 });

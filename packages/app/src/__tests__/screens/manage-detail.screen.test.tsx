@@ -163,9 +163,9 @@ const cases: ScreenCase[] = [
           description: null,
         },
         current_period: {
-          period_start: CREATED,
-          period_end: CREATED,
-          total_minutes: 43200,
+          period_start: '2026-12-01 00:00:00',
+          period_end: '2026-12-31 23:59:59',
+          total_minutes: 44640,
           uptime_percentage: 99.95,
         },
       },
