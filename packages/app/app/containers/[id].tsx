@@ -193,7 +193,7 @@ export default function ContainerDetailScreen() {
       const result = await apiFetch<{ message?: string }>(endpoint, { method: 'POST' });
       setShowAction(null);
       if (showAction === 'rebuild') {
-        Alert.alert('Rebuild Complete', result.message || 'Container removed and image pulled.');
+        Alert.alert('Container removed', result.message || 'Container removed and image pulled. It is not running.');
       }
       await fetchDetail();
     } catch (err) {
@@ -230,6 +230,7 @@ export default function ContainerDetailScreen() {
   };
 
   const name = detail?.Name?.replace(/^\//, '') || id;
+  const actionLabel = showAction ? showAction.charAt(0).toUpperCase() + showAction.slice(1) : '';
   const state = detail?.State?.Status || 'unknown';
   const restartCount = detail?.State?.RestartCount ?? 0;
   const envVars = detail?.Config?.Env || [];
@@ -330,10 +331,10 @@ export default function ContainerDetailScreen() {
                 style={[styles.actionPill, { backgroundColor: COLORS.orange + '1A' }]}
                 onPress={() => setShowAction('rebuild')}
                 accessibilityRole="button"
-                accessibilityLabel="Rebuild container"
+                accessibilityLabel="Remove container and pull its image"
               >
                 <Ionicons name="trash" size={14} color={COLORS.orange} />
-                <Text style={[styles.actionLabel, { color: COLORS.orange }]}>Rebuild</Text>
+                <Text style={[styles.actionLabel, { color: COLORS.orange }]}>Remove & pull</Text>
               </TouchableOpacity>
             )}
           </ScrollView>
@@ -556,11 +557,11 @@ export default function ContainerDetailScreen() {
 
       <ActionSheet
         visible={!!showAction}
-        title={`${showAction ? showAction.charAt(0).toUpperCase() + showAction.slice(1) : ''} Container`}
+        title={showAction === 'rebuild' ? 'Remove Container & Pull Image' : `${actionLabel} Container`}
         message={showAction === 'rebuild'
-          ? `This will STOP, REMOVE, and PULL latest image for "${name}". You'll need to recreate it via docker-compose.`
+          ? `This stops and removes "${name}" and pulls its image again. The container will not be running afterwards: recreate it on the host, for example from its compose file.`
           : `Are you sure you want to ${showAction} "${name}"?`}
-        confirmLabel={showAction ? showAction.charAt(0).toUpperCase() + showAction.slice(1) : ''}
+        confirmLabel={showAction === 'rebuild' ? 'Remove & pull' : actionLabel}
         confirmColor={showAction === 'stop' || showAction === 'rebuild' ? COLORS.red : showAction === 'start' ? COLORS.green : COLORS.blue}
         onConfirm={handleAction}
         onCancel={() => setShowAction(null)}
