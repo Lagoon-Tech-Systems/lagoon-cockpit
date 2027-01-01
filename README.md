@@ -58,7 +58,6 @@ Portainer and Rancher are powerful, but they're desktop web UIs. When your serve
 | Multi-server from one app | ✅ | ✅ (paid) | ✅ |
 | Windows Server support | ✅ | ❌ | ❌ |
 | Biometric lock (Face ID / fingerprint) | ✅ | ❌ | ❌ |
-| Push notifications | ✅ | ❌ | ❌ |
 | Custom alert rules | ✅ | ❌ | ✅ |
 | Webhook integrations (Slack/Discord/n8n) | ✅ | ✅ | ✅ |
 | Scheduled container actions (cron) | ✅ | ❌ | ❌ |
@@ -159,7 +158,6 @@ With [Docker Compose](#docker-compose), run `docker compose up -d` in place of `
 
 | Feature | Pro | Enterprise |
 |---------|-----|-----------|
-| Advanced Push Channels | Yes | Yes |
 | Incident Management | Yes | War Room + Postmortem |
 | Automated Remediation | 10 rules | Unlimited + Runbooks |
 | Status Pages | 3 | Unlimited + Custom Domain |
