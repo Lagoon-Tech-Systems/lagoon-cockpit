@@ -63,7 +63,7 @@ Browse all containers with status indicators. Tap into any container to see:
 - Start / Stop / Restart with confirmation dialogs
 
 ### Docker Compose Stack Management
-Containers are automatically grouped by their `com.docker.compose.project` label — no config needed. Start, stop, or restart an entire stack at once. One tap to bring your automation pipeline back online.
+Containers are automatically grouped by their `com.docker.compose.project` label — no config needed. Start, stop, or restart an entire stack at once. Bring your automation pipeline back online from one screen.
 
 ### Visual System Map
 See your entire Docker topology at a glance — stacks grouped, networks connected, health color-coded. Tap a container to manage it.
@@ -74,14 +74,14 @@ The API probes your configured domains and endpoints on request:
 - SSL certificate expiry (days remaining, color-coded)
 
 ### Custom Alerts + Webhooks
-Set alert rules (CPU > 90% for 5 minutes → push notification). Integrate with Slack, Discord, or n8n for automated incident response.
+Set alert rules (CPU > 90% for 5 minutes) and see what they caught in the app's alert history. Webhooks can tell Slack, Discord, or n8n when a container goes down.
 
 ### Scheduled Actions
 Set cron schedules for container actions — restart your memory-leaky service every Sunday at 3 AM without waking up.
 
 ### Security
 - **Private by default** — the Quick Start publishes the API on `127.0.0.1` only; reach it through a VPN or an HTTPS reverse proxy
-- **Dual auth**: API key mode (single admin) or multi-user mode with roles (admin/operator/viewer)
+- **Dual auth**: API key mode (single admin) or multi-user mode with roles in the Pro edition (admin/operator/viewer)
 - **Biometric lock** on the mobile app (fingerprint/face)
 - **JWT with refresh token rotation**, rate limiting, audit logging
 - All container IDs validated to prevent path traversal on the Docker socket
@@ -116,14 +116,16 @@ function dockerAPI(method, path, body = null) {
   });
 }
 
-// List all containers
-const containers = await dockerAPI("GET", "/containers/json?all=true");
+async function example(id) {
+  // List all containers
+  const containers = await dockerAPI("GET", "/containers/json?all=true");
 
-// Get one-shot stats
-const stats = await dockerAPI("GET", `/containers/${id}/stats?stream=false`);
+  // Get one-shot stats
+  const stats = await dockerAPI("GET", `/containers/${id}/stats?stream=false`);
 
-// Restart a container
-await dockerAPI("POST", `/containers/${id}/restart`);
+  // Restart a container
+  await dockerAPI("POST", `/containers/${id}/restart`);
+}
 ```
 
 Zero dependencies for the Docker client. Node.js's built-in `http` module handles unix sockets natively.
@@ -164,7 +166,7 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with Expo Go on your phone. Add your server URL + API key, and you're in. Expo Go cannot receive push notifications on Android: they need a built app, like the APK.
+Scan the QR code with Expo Go on your phone. Add your server URL + API key, and you're in. Push notifications do not work in Expo Go on Android, and the current APK is not set up for them.
 
 ### Or Use the CLI
 

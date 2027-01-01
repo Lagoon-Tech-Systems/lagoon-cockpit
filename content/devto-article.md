@@ -84,10 +84,10 @@ Overview, containers, stacks, logs and exec from your terminal. Connect once wit
 
 - **Real-time dashboard** — CPU, RAM, disk, container count, stack health, alerts
 - **Container lifecycle** — start/stop/restart, logs with regex search, exec with command whitelist
-- **Compose stacks** — bring entire pipelines up/down with one tap
+- **Compose stacks** — bring entire pipelines up/down from one screen
 - **Visual system map** — see your Docker topology, tap a container to manage it
 - **SSL & endpoint monitoring** — cert expiry, response times, health checks
-- **Custom alert rules** — CPU > 90% for 5 min → push notification
+- **Custom alert rules** — CPU > 90% for 5 min → saved in the app's alert history
 - **Scheduled cron actions** — restart that leaky container every Sunday at 3 AM
 - **Webhook integrations** — Slack, Discord, n8n for automated incident response
 - **Prometheus export** — 16 metrics at `/metrics` for Grafana dashboards
@@ -104,7 +104,7 @@ This is the part that kept me up at night. You're exposing Docker socket control
 
 **Dual auth modes:**
 - **API key mode**: Single admin, one key. Simple for solo operators.
-- **Multi-user mode**: SQLite-backed user accounts with three roles (viewer/operator/admin).
+- **Multi-user mode** (Pro edition): SQLite-backed user accounts with three roles (viewer/operator/admin).
 
 **JWT with refresh token rotation**: 15-minute access tokens, 7-day refresh tokens. Rate limiting: 5 failed attempts = 15-minute lockout.
 

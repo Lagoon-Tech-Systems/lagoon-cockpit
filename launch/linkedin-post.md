@@ -22,15 +22,14 @@ What you can do from your phone:
 - SSL cert monitoring + endpoint health checks
 - Custom alert rules + webhook integrations (Slack, Discord, n8n)
 - Scheduled container actions (cron)
-- Push notifications when things go wrong
 - Multi-server—up to 3 servers in the free edition
-- Role-based access for teams (admin/operator/viewer)
+- Role-based access for teams in the Pro edition (admin/operator/viewer)
 
 The API is a single Docker container. The Quick Start in the repo installs it in three steps.
 
 There is a CLI too: npx lagoon-cockpit-cli help
 
-No vendor lock-in. Your data stays on your server, apart from push notifications, which go through Expo's service, and any webhooks you set up. We run it on our own production server.
+No vendor lock-in. Your data stays on your server, apart from what you choose to send out, such as webhooks. We run it on our own production server.
 
 AGPL-3.0 licensed. Bug reports and ideas are welcome as GitHub issues.
 
