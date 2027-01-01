@@ -1,10 +1,9 @@
 const express = require("express");
 const crypto = require("crypto");
-const dns = require("dns");
-const { URL } = require("url");
 
 const router = express.Router();
 const { requireRole } = require("../helpers/auth");
+const { validateFetchUrl } = require("../../../src/security/url-validator");
 
 let db = null;
 let services = null;
@@ -33,67 +32,6 @@ function audit(req, action, entityId, detail) {
 
 function now() {
   return new Date().toISOString();
-}
-
-/**
- * SSRF protection: validate that a URL does not point to private/internal networks.
- * Resolves hostname and checks against RFC 1918, loopback, link-local, and metadata ranges.
- * Returns { safe: true } or { safe: false, reason: string }.
- */
-async function isUrlSafe(urlStr) {
-  let parsed;
-  try {
-    parsed = new URL(urlStr);
-  } catch {
-    return { safe: false, reason: "Invalid URL" };
-  }
-
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    return { safe: false, reason: "Only http and https protocols are allowed" };
-  }
-
-  const hostname = parsed.hostname;
-
-  // Block obvious localhost/metadata hostnames
-  const blockedHostnames = ["localhost", "metadata.google.internal", "instance-data"];
-  if (blockedHostnames.includes(hostname.toLowerCase())) {
-    return { safe: false, reason: "Hostname is blocked" };
-  }
-
-  let addresses;
-  try {
-    // Try resolving as IPv4 first
-    addresses = await dns.promises.resolve4(hostname);
-  } catch {
-    try {
-      addresses = await dns.promises.resolve6(hostname);
-    } catch {
-      // If hostname is already an IP literal, use it directly
-      addresses = [hostname];
-    }
-  }
-
-  const privateRanges = [
-    /^127\./,                        // loopback
-    /^10\./,                         // RFC 1918 Class A
-    /^172\.(1[6-9]|2\d|3[01])\./,   // RFC 1918 Class B
-    /^192\.168\./,                   // RFC 1918 Class C
-    /^169\.254\./,                   // link-local
-    /^0\./,                          // current network
-    /^::1$/,                         // IPv6 loopback
-    /^f[cd][0-9a-f]{2}:/i,          // IPv6 unique local (fc00::/7)
-    /^fe80:/i,                       // IPv6 link-local
-  ];
-
-  for (const addr of addresses) {
-    for (const range of privateRanges) {
-      if (range.test(addr)) {
-        return { safe: false, reason: `Resolved IP ${addr} is in a private range` };
-      }
-    }
-  }
-
-  return { safe: true };
 }
 
 // ── Init ──────────────────────────────────────────────────
@@ -697,9 +635,9 @@ router.post("/:pageId/subscribers", requireRole("admin", "operator"), async (req
 
     // SSRF protection: validate webhook URL before storing
     if (webhook_url) {
-      const urlCheck = await isUrlSafe(webhook_url);
+      const urlCheck = await validateFetchUrl(webhook_url);
       if (!urlCheck.safe) {
-        return res.status(400).json({ error: `Webhook URL rejected: ${urlCheck.reason}` });
+        return res.status(400).json({ error: `Webhook URL rejected: ${urlCheck.error}` });
       }
     }
 
@@ -838,7 +776,7 @@ async function notifySubscribers(pageId, payload) {
       // For webhook subscribers, fire the webhook with SSRF re-validation
       if (sub.webhook_url) {
         try {
-          const urlCheck = await isUrlSafe(sub.webhook_url);
+          const urlCheck = await validateFetchUrl(sub.webhook_url);
           if (!urlCheck.safe) continue; // Skip unsafe URLs silently
 
           // Non-blocking webhook call
