@@ -65,6 +65,34 @@ function toggleWebhook(id, enabled) {
   db.prepare("UPDATE webhooks SET enabled = ? WHERE id = ?").run(enabled ? 1 : 0, id);
 }
 
+const SLACK_URL = /^https:\/\/hooks\.slack\.com\/services\//;
+const DISCORD_URL = /^https:\/\/((ptb|canary)\.)?(discord|discordapp)\.com\/api\//;
+const DISCORD_MAX_LENGTH = 2000;
+
+/** The event as lines a person can read in a chat. */
+function messageText(event, payload) {
+  const lines = Object.entries(payload)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
+  return [`Lagoon Cockpit: ${event}`, ...lines].join("\n");
+}
+
+/** Slack and Discord refuse a body without their own text field. */
+function webhookBody(url, event, payload) {
+  if (SLACK_URL.test(url)) {
+    const text = messageText(event, payload);
+    return { text: text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") };
+  }
+  if (DISCORD_URL.test(url)) {
+    return {
+      content: messageText(event, payload).slice(0, DISCORD_MAX_LENGTH),
+      // Without this, "@everyone" in an error text would notify the whole server.
+      allowed_mentions: { parse: [] },
+    };
+  }
+  return { event, timestamp: new Date().toISOString(), data: payload };
+}
+
 /** Fire webhooks for a given event */
 async function fireWebhooks(event, payload) {
   if (!db) return;
@@ -74,7 +102,6 @@ async function fireWebhooks(event, payload) {
     const events = hook.events.split(",").map((e) => e.trim());
     if (!events.includes(event) && !events.includes("*")) continue;
 
-    const body = JSON.stringify({ event, timestamp: new Date().toISOString(), data: payload });
     const headers = { "Content-Type": "application/json", ...JSON.parse(hook.headers || "{}") };
 
     try {
@@ -82,6 +109,7 @@ async function fireWebhooks(event, payload) {
       await validateWebhookUrl(hook.url);
       const client = hook.url.startsWith("https") ? https : http;
       const url = new URL(hook.url);
+      const body = JSON.stringify(webhookBody(url.href, event, payload));
 
       await new Promise((resolve, reject) => {
         const req = client.request(
@@ -95,7 +123,13 @@ async function fireWebhooks(event, payload) {
           },
           (res) => {
             res.resume();
-            res.on("end", resolve);
+            res.on("end", () => {
+              if (res.statusCode < 200 || res.statusCode >= 300) {
+                reject(new Error(`the receiver answered ${res.statusCode}`));
+              } else {
+                resolve();
+              }
+            });
           },
         );
         req.on("error", reject);
