@@ -257,11 +257,18 @@ router.post(
       const { dockerAPI } = require("../docker/client");
       await dockerAPI("DELETE", `/containers/${req.params.id}`, null, { query: { force: "true" } });
 
-      // Pull the image again
-      await dockerAPI("POST", "/images/create", null, {
-        query: splitImageName(imageName),
-        timeout: 120000,
-      });
+      // Pull the image again. The container is already gone, so a failure here says so.
+      try {
+        await dockerAPI("POST", "/images/create", null, {
+          query: splitImageName(imageName),
+          timeout: 120000,
+        });
+      } catch (err) {
+        console.error("[API] Image pull failed:", err.message);
+        return res.status(500).json({
+          error: `Container ${name} was removed, but image ${imageName} could not be pulled.`,
+        });
+      }
 
       auditLog(req.user.id, "container.rebuild", req.params.id, `Image: ${imageName}`);
       res.json({
@@ -269,7 +276,7 @@ router.post(
         message: `Container ${name} was removed and image ${imageName} pulled. It is not running: recreate it on the host, for example from its compose file.`,
       });
     } catch (err) {
-      res.status(500).json({ error: safeError(err, "Rebuild failed") });
+      res.status(500).json({ error: safeError(err, "Remove and pull failed") });
     }
   },
 );

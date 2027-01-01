@@ -99,3 +99,18 @@ test.each([
   expect(res.status).toBe(200);
   expect(pulled()).toEqual(expected);
 });
+
+test("when the pull fails, the answer says the container is already removed", async () => {
+  image = "nginx:1.27";
+  dockerAPI.mockImplementation(async (method, url) => {
+    if (method === "GET") return { Id: WEB, Name: "/web", Config: { Hostname: "another-host", Image: image } };
+    if (url === "/images/create") throw new Error("registry unreachable");
+    return null;
+  });
+
+  const res = await removeAndPull();
+
+  expect(res.status).toBe(500);
+  expect(res.body.error).toMatch(/web was removed/);
+  expect(res.body.error).toMatch(/could not be pulled/);
+});
