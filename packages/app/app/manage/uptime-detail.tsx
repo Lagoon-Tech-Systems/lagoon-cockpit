@@ -98,7 +98,8 @@ function formatInterval(seconds: number): string {
 }
 
 function formatCheckTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleString('en-US', {
+  // The API sends UTC without a zone, which `new Date` would read as local time.
+  return new Date(`${timestamp.replace(' ', 'T')}Z`).toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

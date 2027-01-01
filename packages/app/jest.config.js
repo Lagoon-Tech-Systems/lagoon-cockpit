@@ -1,3 +1,7 @@
+// A zone away from UTC: on a machine set to UTC (CI), a screen that reads an API time as
+// local time would show the same thing as one that reads it as UTC, and no test could tell.
+process.env.TZ = 'America/New_York';
+
 /** Two Jest projects, run together by `npx jest`:
  *  - logic: node env, no React Native rendering; framework-free modules and stores.
  *  - screens: the jest-expo preset renders components and screens with
