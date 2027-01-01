@@ -81,14 +81,14 @@ describe("webhooks", () => {
     expect((await get("/api/webhooks")).body.webhooks).toHaveLength(before);
   });
 
-  test("a deleted webhook is no longer listed", async () => {
+  test("a deleted webhook is no longer listed, and the others stay", async () => {
     const created = await post("/api/webhooks", { name: "short-lived", url: "https://93.184.216.34/other" });
 
     const res = await del(`/api/webhooks/${created.body.id}`);
 
     expect(res.status).toBe(200);
-    const ids = (await get("/api/webhooks")).body.webhooks.map((w) => w.id);
-    expect(ids).not.toContain(created.body.id);
+    const names = (await get("/api/webhooks")).body.webhooks.map((w) => w.name);
+    expect(names).toEqual(["pager"]);
   });
 });
 
@@ -143,14 +143,15 @@ describe("schedules", () => {
     expect(res.status).toBe(404);
   });
 
-  test("a deleted schedule is no longer listed", async () => {
+  test("a deleted schedule is no longer listed, and the others stay", async () => {
     const created = await post("/api/schedules", { ...nightly, name: "short-lived" });
 
     const res = await del(`/api/schedules/${created.body.id}`);
 
     expect(res.status).toBe(200);
-    const ids = (await get("/api/schedules")).body.schedules.map((s) => s.id);
-    expect(ids).not.toContain(created.body.id);
+    const names = (await get("/api/schedules")).body.schedules.map((s) => s.name);
+    expect(names).not.toContain("short-lived");
+    expect(names).toContain("nightly restart");
   });
 });
 
@@ -174,13 +175,14 @@ describe("user management", () => {
     expect(res.body.error).toBe("User already exists");
   });
 
-  test("a role change shows in the list", async () => {
+  test("a role change shows in the list and changes no other user", async () => {
     const { id } = await listedUser(member.email);
 
     const res = await put(`/auth/users/${id}/role`, { role: "operator" });
 
     expect(res.status).toBe(200);
     expect((await listedUser(member.email)).role).toBe("operator");
+    expect((await listedUser("admin@example.test")).role).toBe("admin");
   });
 
   test("a role that does not exist is refused and the role stays", async () => {
@@ -201,13 +203,14 @@ describe("user management", () => {
     expect(await listedUser("admin@example.test")).toBeDefined();
   });
 
-  test("a deleted user is no longer listed and cannot sign in", async () => {
+  test("a deleted user is no longer listed and cannot sign in, and the others stay", async () => {
     const { id } = await listedUser(member.email);
 
     const res = await del(`/auth/users/${id}`);
 
     expect(res.status).toBe(200);
     expect(await listedUser(member.email)).toBeUndefined();
+    expect(await listedUser("admin@example.test")).toBeDefined();
     const login = await request(app).post("/auth/login").send({ email: member.email, password: member.password });
     expect(login.status).toBe(401);
   });

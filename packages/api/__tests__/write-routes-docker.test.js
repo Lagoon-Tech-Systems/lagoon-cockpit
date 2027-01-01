@@ -86,7 +86,7 @@ beforeEach(() => {
     }
     if (method === "POST" && /^\/containers\/[^/]+\/exec$/.test(url)) return { Id: "exec-1" };
     if (method === "POST" && url === "/exec/exec-1/start") return Readable.from([execFrame("accepting connections\n")]);
-    if (method === "GET" && url === "/exec/exec-1/json") return { ExitCode: 0 };
+    if (method === "GET" && url === "/exec/exec-1/json") return { ExitCode: 3 };
     if (method === "POST" && url === "/containers/prune") return { ContainersDeleted: ["x"], SpaceReclaimed: 100 };
     if (method === "POST" && url === "/images/prune") return { ImagesDeleted: [{ Deleted: "y" }], SpaceReclaimed: 20 };
     if (method === "POST" && url === "/networks/prune") return { NetworksDeleted: ["old_net"] };
@@ -106,7 +106,7 @@ describe("exec", () => {
     const res = await post(`/api/containers/${WEB}/exec`, { command: "redis-cli ping" });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ output: "accepting connections", exitCode: 0 });
+    expect(res.body).toEqual({ output: "accepting connections", exitCode: 3 });
     const [created] = callsTo("POST", /\/exec$/);
     expect(created[1]).toBe(`/containers/${WEB}/exec`);
     expect(created[2].Cmd).toEqual(["redis-cli", "ping"]);
