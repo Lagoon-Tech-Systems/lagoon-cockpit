@@ -250,18 +250,12 @@ function handleBreach(sla, period, downtimeMinutes, actualUptime) {
 }
 
 /**
- * Calculate burn rate: error_budget_used / days_elapsed_in_period.
+ * Burn rate as a multiple: 1 means the error budget runs out exactly at the end
+ * of the period. Downtime is already the failed share of checks spread over the
+ * whole period, so downtime over the budget is that multiple on any day.
  */
 function calculateBurnRate(period) {
-  const periodStart = new Date(period.period_start + "Z");
-  const now = new Date();
-  const elapsedMs = now.getTime() - periodStart.getTime();
-  const elapsedDays = elapsedMs / (1000 * 60 * 60 * 24);
-
-  if (elapsedDays <= 0) return 0;
-
-  const budgetUsed = (period.error_budget_minutes || 0) - (period.error_budget_remaining || 0);
-  return Math.round((budgetUsed / elapsedDays) * 100) / 100;
+  return Math.round((period.downtime_minutes / period.error_budget_minutes) * 100) / 100;
 }
 
 // ── Routes: SLA Definitions CRUD ──────────────────────────────
