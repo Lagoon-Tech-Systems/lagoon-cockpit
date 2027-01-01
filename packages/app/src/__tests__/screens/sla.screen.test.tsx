@@ -145,6 +145,28 @@ describe('SLA detail', () => {
     expect(screen.getByText('99.2% uptime against a 99.9% target')).toBeTruthy();
   });
 
+  it('shows a budget that is overspent as over budget, not as under a minute left', async () => {
+    mockParams = { id: 's1' };
+    answer({
+      [`${PRO}/sla/definitions/s1`]: { definition: DEFINITION, current_period: PERIOD },
+      [`${PRO}/sla/definitions/s1/budget`]: {
+        ...BUDGET,
+        used_minutes: 443.2,
+        remaining_minutes: -400,
+        remaining_percentage: -925.93,
+        is_breached: true,
+        burn_rate: 10.26,
+      },
+      [`${PRO}/sla/definitions/s1/breaches`]: { breaches: [], limit: 50, offset: 0 },
+    });
+    await render(<SlaDetailScreen />);
+
+    await screen.findByText('API uptime');
+    expect(screen.getByText('6h 40m')).toBeTruthy();
+    expect(screen.getByText('Over budget')).toBeTruthy();
+    expect(screen.queryByText('Remaining')).toBeNull();
+  });
+
   it('reads the period dates and a breach time as UTC', async () => {
     mockParams = { id: 's1' };
     answer({

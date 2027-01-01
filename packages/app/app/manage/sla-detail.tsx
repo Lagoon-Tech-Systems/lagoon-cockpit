@@ -356,9 +356,11 @@ function SlaDetailContent() {
               <View style={styles.budgetMetricRow}>
                 <View style={styles.budgetMetricBlock}>
                   <Text style={[styles.budgetBigNumber, { color: budgetBarColor }]}>
-                    {formatDuration(budget.remaining_minutes)}
+                    {formatDuration(Math.abs(budget.remaining_minutes))}
                   </Text>
-                  <Text style={styles.budgetMetricLabel}>Remaining</Text>
+                  <Text style={styles.budgetMetricLabel}>
+                    {budget.remaining_minutes < 0 ? 'Over budget' : 'Remaining'}
+                  </Text>
                 </View>
                 <View style={styles.budgetMetricBlock}>
                   <Text style={styles.budgetSmallNumber}>
