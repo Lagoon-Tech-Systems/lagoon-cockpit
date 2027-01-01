@@ -25,10 +25,9 @@ interface SlaDefinition {
   name: string;
   target_uptime: number;
   period_type: PeriodType;
-  monitor_id: string | null;
+  monitor_ids: string[];
   description: string | null;
   current_uptime?: number;
-  error_budget_remaining_minutes?: number;
   error_budget_total_minutes?: number;
   error_budget_used_minutes?: number;
 }
@@ -108,22 +107,22 @@ function SlaListContent() {
       const res = await apiFetch<SlaListResponse>(`${PRO_API}/sla/definitions`);
       const defs = res.definitions ?? [];
 
-      // Fetch budget info for each definition to get current_uptime and budget data
+      // The list carries no figures: each definition's own answer has its current period.
       const enriched = await Promise.all(
         defs.map(async (def) => {
           try {
-            const budget = await apiFetch<{
-              current_uptime: number;
-              error_budget_total_minutes: number;
-              error_budget_used_minutes: number;
-              error_budget_remaining_minutes: number;
-            }>(`${PRO_API}/sla/definitions/${def.id}/budget`);
+            const { current_period: period } = await apiFetch<{
+              current_period: {
+                uptime_percentage: number;
+                error_budget_minutes: number;
+                error_budget_remaining: number;
+              };
+            }>(`${PRO_API}/sla/definitions/${def.id}`);
             return {
               ...def,
-              current_uptime: budget.current_uptime,
-              error_budget_total_minutes: budget.error_budget_total_minutes,
-              error_budget_used_minutes: budget.error_budget_used_minutes,
-              error_budget_remaining_minutes: budget.error_budget_remaining_minutes,
+              current_uptime: period.uptime_percentage,
+              error_budget_total_minutes: period.error_budget_minutes,
+              error_budget_used_minutes: period.error_budget_minutes - period.error_budget_remaining,
             };
           } catch {
             return def;

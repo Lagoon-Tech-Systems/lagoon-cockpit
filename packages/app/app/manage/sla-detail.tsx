@@ -28,28 +28,30 @@ interface SlaDefinition {
   name: string;
   target_uptime: number;
   period_type: PeriodType;
-  monitor_id: string | null;
+  monitor_ids: string[];
   description: string | null;
 }
 
-interface ErrorBudget {
-  target_uptime: number;
-  period_type: PeriodType;
-  current_uptime: number;
-  error_budget_total_minutes: number;
-  error_budget_used_minutes: number;
-  error_budget_remaining_minutes: number;
-  burn_rate: number;
+interface Period {
   period_start: string;
   period_end: string;
+  total_minutes: number;
+  uptime_percentage: number;
+}
+
+interface ErrorBudget {
+  total_budget_minutes: number;
+  used_minutes: number;
+  remaining_minutes: number;
+  burn_rate: number;
 }
 
 interface Breach {
   id: string;
-  started_at: string;
-  ended_at: string | null;
-  duration_minutes: number;
-  description: string | null;
+  breached_at: string;
+  downtime_minutes: number;
+  target_uptime: number;
+  actual_uptime: number;
 }
 
 interface BreachesResponse {
@@ -145,11 +147,14 @@ function SlaDetailContent() {
   const requestAll = useCallback(
     () =>
       Promise.all([
-        apiFetch<SlaDefinition>(`${PRO_API}/sla/definitions/${id}`),
+        apiFetch<{ definition: SlaDefinition; current_period: Period }>(
+          `${PRO_API}/sla/definitions/${id}`,
+        ),
         apiFetch<ErrorBudget>(`${PRO_API}/sla/definitions/${id}/budget`),
         apiFetch<BreachesResponse>(`${PRO_API}/sla/definitions/${id}/breaches`),
       ]).then(([defRes, budgetRes, breachRes]) => ({
-        definition: defRes,
+        definition: defRes.definition,
+        period: defRes.current_period,
         budget: budgetRes,
         breaches: breachRes.breaches ?? [],
       })),
@@ -161,6 +166,7 @@ function SlaDetailContent() {
     'Failed to load SLA details',
   );
   const definition = data?.definition ?? null;
+  const period = data?.period ?? null;
   const budget = data?.budget ?? null;
   const breaches = data?.breaches ?? [];
 
@@ -258,13 +264,13 @@ function SlaDetailContent() {
   if (!definition) return null;
 
   const periodColor = PERIOD_COLORS[definition.period_type] ?? COLORS.blue;
-  const budgetUsed = budget?.error_budget_used_minutes ?? 0;
-  const budgetTotal = budget?.error_budget_total_minutes ?? 1;
+  const budgetUsed = budget?.used_minutes ?? 0;
+  const budgetTotal = budget?.total_budget_minutes ?? 1;
   const budgetRatio = budgetTotal > 0 ? Math.min(budgetUsed / budgetTotal, 1) : 0;
   const budgetBarColor = budgetRatio <= 0.5 ? COLORS.green : budgetRatio <= 0.8 ? COLORS.yellow : COLORS.red;
   const burnRate = budget?.burn_rate ?? 0;
   const burnInfo = getBurnRateLabel(burnRate);
-  const currentUptime = budget?.current_uptime ?? 0;
+  const currentUptime = period?.uptime_percentage ?? 0;
   const uptimeColor = currentUptime >= definition.target_uptime
     ? COLORS.green
     : currentUptime >= definition.target_uptime - 0.5
@@ -317,7 +323,7 @@ function SlaDetailContent() {
                   {PERIOD_LABELS[definition.period_type]}
                 </Text>
               </View>
-              {definition.monitor_id && (
+              {definition.monitor_ids.length > 0 && (
                 <View style={[styles.badge, { backgroundColor: COLORS.green + '20', borderColor: COLORS.green }]}>
                   <Ionicons name="pulse-outline" size={12} color={COLORS.green} />
                   <Text style={[styles.badgeText, { color: COLORS.green }]}>Linked Monitor</Text>
@@ -334,27 +340,27 @@ function SlaDetailContent() {
         </FadeSlideIn>
 
         {/* Error Budget Card */}
-        {budget && (
+        {budget && period && (
           <FadeSlideIn delay={100}>
             <GlassCard style={styles.sectionCard}>
               <Text style={styles.sectionTitle}>Error Budget</Text>
 
               {/* Period range */}
               <Text style={styles.periodRange}>
-                {formatDate(budget.period_start)} — {formatDate(budget.period_end)}
+                {formatDate(period.period_start)} — {formatDate(period.period_end)}
               </Text>
 
               {/* Remaining minutes — big metric */}
               <View style={styles.budgetMetricRow}>
                 <View style={styles.budgetMetricBlock}>
                   <Text style={[styles.budgetBigNumber, { color: budgetBarColor }]}>
-                    {formatDuration(budget.error_budget_remaining_minutes)}
+                    {formatDuration(budget.remaining_minutes)}
                   </Text>
                   <Text style={styles.budgetMetricLabel}>Remaining</Text>
                 </View>
                 <View style={styles.budgetMetricBlock}>
                   <Text style={styles.budgetSmallNumber}>
-                    {formatDuration(budget.error_budget_total_minutes)}
+                    {formatDuration(budget.total_budget_minutes)}
                   </Text>
                   <Text style={styles.budgetMetricLabel}>Total Budget</Text>
                 </View>
@@ -432,20 +438,18 @@ function SlaDetailContent() {
                 <View key={breach.id} style={[styles.breachItem, index < breaches.length - 1 && styles.breachItemBorder]}>
                   <View style={styles.breachHeader}>
                     <Ionicons name="alert-circle" size={16} color={COLORS.red} />
-                    <Text style={styles.breachTime}>{formatDateTime(breach.started_at)}</Text>
+                    <Text style={styles.breachTime}>{formatDateTime(breach.breached_at)}</Text>
                   </View>
                   <View style={styles.breachDetails}>
                     <View style={styles.breachDuration}>
                       <Ionicons name="timer-outline" size={14} color={COLORS.textTertiary} />
                       <Text style={styles.breachDurationText}>
-                        {formatDuration(breach.duration_minutes)}
+                        {formatDuration(breach.downtime_minutes)}
                       </Text>
                     </View>
-                    {breach.description && (
-                      <Text style={styles.breachDescription} numberOfLines={2}>
-                        {breach.description}
-                      </Text>
-                    )}
+                    <Text style={styles.breachDescription} numberOfLines={2}>
+                      {breach.actual_uptime}% uptime against a {breach.target_uptime}% target
+                    </Text>
                   </View>
                 </View>
               ))

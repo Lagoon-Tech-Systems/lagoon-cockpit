@@ -28,7 +28,7 @@ interface SlaDefinition {
   name: string;
   target_uptime: number;
   period_type: PeriodType;
-  monitor_id: string | null;
+  monitor_ids: string[];
   description: string | null;
 }
 
@@ -75,7 +75,7 @@ function SlaCreateContent() {
   const [description, setDescription] = useState('');
   const [targetUptime, setTargetUptime] = useState('');
   const [periodType, setPeriodType] = useState<PeriodType | null>(null);
-  const [monitorId, setMonitorId] = useState('');
+  const [monitorIds, setMonitorIds] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(false);
 
@@ -83,13 +83,13 @@ function SlaCreateContent() {
   useEffect(() => {
     if (!id) return;
     setLoadingExisting(true);
-    apiFetch<SlaDefinition>(`${PRO_API}/sla/definitions/${id}`)
-      .then((def) => {
+    apiFetch<{ definition: SlaDefinition }>(`${PRO_API}/sla/definitions/${id}`)
+      .then(({ definition: def }) => {
         setName(def.name);
         setDescription(def.description ?? '');
         setTargetUptime(String(def.target_uptime));
         setPeriodType(def.period_type);
-        setMonitorId(def.monitor_id ?? '');
+        setMonitorIds(def.monitor_ids.join(', '));
       })
       .catch((err: unknown) => {
         const message = sanitizeErrorMessage(err, 'Failed to load SLA definition');
@@ -111,9 +111,13 @@ function SlaCreateContent() {
         name: name.trim(),
         target_uptime: parsedUptime,
         period_type: periodType,
+        // Always sent, so that an edit with the field emptied unlinks the monitors.
+        monitor_ids: monitorIds
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean),
       };
       if (description.trim()) body.description = description.trim();
-      if (monitorId.trim()) body.monitor_id = monitorId.trim();
 
       if (isEditing) {
         await apiFetch(`${PRO_API}/sla/definitions/${id}`, {
@@ -275,17 +279,17 @@ function SlaCreateContent() {
             </View>
           </GlassCard>
 
-          {/* Monitor ID (optional) */}
+          {/* Monitor IDs (optional) */}
           <GlassCard style={styles.section}>
-            <Text style={styles.fieldLabel}>Monitor ID</Text>
-            <Text style={styles.fieldHint}>Link to a specific monitor (optional)</Text>
+            <Text style={styles.fieldLabel}>Monitor IDs</Text>
+            <Text style={styles.fieldHint}>Link to monitors, separated by commas (optional)</Text>
             <TextInput
               style={styles.textInput}
               placeholder="e.g. monitor UUID"
               placeholderTextColor={COLORS.textTertiary}
-              value={monitorId}
-              onChangeText={setMonitorId}
-              maxLength={100}
+              value={monitorIds}
+              onChangeText={setMonitorIds}
+              maxLength={500}
               autoCapitalize="none"
             />
           </GlassCard>
