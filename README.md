@@ -66,7 +66,7 @@ Portainer and Rancher are powerful, but they're desktop web UIs. When your serve
 | Regex log search | ✅ | ✅ | ✅ |
 | Visual system map | ✅ | ❌ | ❌ |
 | Maintenance mode | ✅ | ❌ | ❌ |
-| Prometheus metrics export | ✅ 37+ metrics | ✅ | ✅ |
+| Prometheus metrics export | ✅ 16 metrics | ✅ | ✅ |
 | Data integrations (Grafana, Prometheus) | ✅ | ❌ | ✅ |
 | Memory footprint | ~22 MB | ~250 MB | ~1 GB+ |
 | Kubernetes required | ❌ | ❌ | ✅ |
@@ -152,7 +152,7 @@ With [Docker Compose](#docker-compose), run `docker compose up -d` in place of `
 | **Endpoint Probing** | HTTP health checks with response times |
 | **Biometric Lock** | Face ID / fingerprint with auto-lock |
 | **CLI Tool** | Overview, containers, stacks, logs and exec from a terminal |
-| **Prometheus Export** | 37+ metrics at `/metrics` |
+| **Prometheus Export** | 16 metrics at `/metrics` |
 | **Data Integrations** | Connect Prometheus, Grafana, or any JSON API |
 
 ### Pro & Enterprise
@@ -325,7 +325,7 @@ Integrations refuse private and internal addresses by default. For a source on t
 
 ## Prometheus & Grafana
 
-Cockpit exports 37+ metrics at `/metrics` for Prometheus scraping. Set `METRICS_TOKEN` first: the endpoint refuses every caller until it is set.
+Cockpit exports 16 metrics at `/metrics` for Prometheus scraping. Set `METRICS_TOKEN` first: the endpoint refuses every caller until it is set.
 
 ```yaml
 - job_name: 'cockpit'
