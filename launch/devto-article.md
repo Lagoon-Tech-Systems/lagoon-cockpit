@@ -9,7 +9,7 @@ cover_image:
 
 ## The Problem
 
-It's 2026. Your infrastructure doesn't sleep.
+Your infrastructure doesn't sleep.
 
 You've got n8n pipelines processing data around the clock. AI agents running inference jobs. Deployment managers watching your CI/CD. Scheduled backups, monitoring bots, reverse proxies serving traffic globally. These services run 24/7 because that's the whole point — automation that works while you don't.
 
@@ -34,20 +34,20 @@ Lagoon Cockpit is an open-source, mobile-native command center for Docker infras
 
 1. **A lightweight API agent** (`cockpit-api`) — a Docker container that runs on your server and talks to the Docker Engine via the unix socket
 2. **A native mobile app** — built with Expo/React Native, designed for phone screens with biometric lock
-3. **A CLI** — 25+ commands for terminal workflows (`npx lagoon-cockpit-cli`)
+3. **A CLI** — overview, containers, stacks, logs and exec from a terminal (`npx lagoon-cockpit-cli`)
 
 ```
-Phone (Expo app) / CLI / PWA
+Phone (Expo app) / CLI
   │ HTTPS
   │
-[cockpit-api]  ← Docker container on your server (~22MB RAM)
+[cockpit-api]  ← Docker container on your server
   ├── Docker Engine API (/var/run/docker.sock)
   ├── /proc (system metrics)
   ├── SQLite (users, audit log)
-  └── Prometheus export (37 metrics at /metrics)
+  └── Prometheus export (16 metrics at /metrics)
 ```
 
-The API container uses ~22MB of RAM and 0% CPU at idle. It's not another heavy monitoring platform — it's a thin layer between your phone and your Docker daemon.
+It's not another heavy monitoring platform — it's a thin layer between your phone and your Docker daemon.
 
 ## What You Can Actually Do From Your Phone
 
@@ -63,10 +63,10 @@ Browse all containers with status indicators. Tap into any container to see:
 - Start / Stop / Restart with confirmation dialogs
 
 ### Docker Compose Stack Management
-Containers are automatically grouped by their `com.docker.compose.project` label — no config needed. Start, stop, or restart an entire stack at once. One tap to bring your automation pipeline back online.
+Containers are automatically grouped by their `com.docker.compose.project` label — no config needed. Start, stop, or restart an entire stack at once. Bring your automation pipeline back online from one screen.
 
 ### Visual System Map
-See your entire Docker topology at a glance — stacks grouped, networks connected, health color-coded. Tap any node to manage it.
+See your entire Docker topology at a glance — stacks grouped, networks connected, health color-coded. Tap a container to manage it.
 
 ### SSL & Endpoint Monitoring
 The API probes your configured domains and endpoints on request:
@@ -74,21 +74,20 @@ The API probes your configured domains and endpoints on request:
 - SSL certificate expiry (days remaining, color-coded)
 
 ### Custom Alerts + Webhooks
-Set alert rules (CPU > 90% for 5 minutes → push notification). Integrate with Slack, Discord, or n8n for automated incident response.
+Set alert rules (CPU > 90% for 5 minutes) and see what they caught in the app's alert history. Webhooks can tell Slack, Discord, or n8n when a container goes down.
 
 ### Scheduled Actions
 Set cron schedules for container actions — restart your memory-leaky service every Sunday at 3 AM without waking up.
 
 ### Security
-- **No public ports** — access via Tailscale, VPN, or reverse proxy with IP restriction
-- **Dual auth**: API key mode (single admin) or multi-user mode with roles (admin/operator/viewer)
+- **Private by default** — the Quick Start publishes the API on `127.0.0.1` only; reach it through a VPN or an HTTPS reverse proxy
+- **Dual auth**: API key mode (single admin) or multi-user mode with roles in the Pro edition (admin/operator/viewer)
 - **Biometric lock** on the mobile app (fingerprint/face)
 - **JWT with refresh token rotation**, rate limiting, audit logging
-- **2 independent security audits** — 35 findings, all fixed before release
 - All container IDs validated to prevent path traversal on the Docker socket
 
 ### Multi-Server
-Add your production, staging, and dev servers. Switch between them from any screen.
+Add your production, staging, and dev servers, up to 3 in the free edition. Switch between them from the servers screen.
 
 ## How the Docker API Client Works
 
@@ -109,7 +108,7 @@ function dockerAPI(method, path, body = null) {
       res.on("data", (c) => chunks.push(c));
       res.on("end", () => {
         const raw = Buffer.concat(chunks).toString();
-        resolve(JSON.parse(raw));
+        resolve(raw ? JSON.parse(raw) : null);
       });
     });
     if (body) req.write(JSON.stringify(body));
@@ -117,14 +116,16 @@ function dockerAPI(method, path, body = null) {
   });
 }
 
-// List all containers
-const containers = await dockerAPI("GET", "/containers/json?all=true");
+async function example(id) {
+  // List all containers
+  const containers = await dockerAPI("GET", "/containers/json?all=true");
 
-// Get one-shot stats
-const stats = await dockerAPI("GET", `/containers/${id}/stats?stream=false`);
+  // Get one-shot stats
+  const stats = await dockerAPI("GET", `/containers/${id}/stats?stream=false`);
 
-// Restart a container
-await dockerAPI("POST", `/containers/${id}/restart`);
+  // Restart a container
+  await dockerAPI("POST", `/containers/${id}/restart`);
+}
 ```
 
 Zero dependencies for the Docker client. Node.js's built-in `http` module handles unix sockets natively.
@@ -148,40 +149,29 @@ This means the API doesn't need to mount your compose files — it discovers sta
 
 ## Quick Start
 
-### Deploy the API (one command)
+### Deploy the API
 
-```bash
-docker run -d \
-  -e API_KEY=your-key \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  ghcr.io/lagoon-tech-systems/cockpit:latest
-```
+Follow the [Quick Start in the README](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit#quick-start): build the image from the source, create the keys, start the container. A Docker Compose version is there too.
 
-Or with Docker Compose for production setups:
-
-```bash
-git clone https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git
-cd lagoon-cockpit/packages/api
-cp .env.example .env
-# Edit .env: set API_KEY, JWT_SECRET, SERVER_NAME
-docker compose up -d
-```
-
-The container joins your Docker network with no public ports. Access it via your VPN or reverse proxy.
+At first only the server itself can reach the API. To connect your phone, use a VPN or an HTTPS reverse proxy; the README explains both.
 
 ### Run the Mobile App
 
+On Android, install the APK from [GitHub Releases](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit/releases/latest). Or run the app from the source:
+
 ```bash
+git clone https://github.com/Lagoon-Tech-Systems/lagoon-cockpit.git
 cd lagoon-cockpit/packages/app
 npm install
 npx expo start
 ```
 
-Scan the QR code with Expo Go on your phone. Add your server URL + API key, and you're in.
+Scan the QR code with Expo Go on your phone. Add your server URL + API key, and you're in. Push notifications do not work in Expo Go on Android, and the current APK is not set up for them.
 
 ### Or Use the CLI
 
 ```bash
+npx lagoon-cockpit-cli connect <url> <api-key>
 npx lagoon-cockpit-cli overview
 npx lagoon-cockpit-cli ps
 npx lagoon-cockpit-cli logs my-container
@@ -189,16 +179,13 @@ npx lagoon-cockpit-cli logs my-container
 
 ## What's Next
 
-- [ ] Terminal/exec into containers from the app
-- [ ] Docker image pull/update
-- [ ] Resource usage graphs (historical)
 - [ ] App Store / Play Store release
 
 ## Try It
 
 GitHub: [github.com/Lagoon-Tech-Systems/lagoon-cockpit](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit)
 
-AGPL-3.0 licensed. Stars, issues, and PRs welcome.
+AGPL-3.0 licensed. Stars, bug reports and ideas are welcome. Code contributions are not accepted for now.
 
 Your agents run 24/7. Now you can manage them from anywhere.
 

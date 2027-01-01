@@ -8,7 +8,7 @@ cover_image: ""
 
 # Your AI Agents Run 24/7. Your Laptop Doesn't. I Built a Mobile Docker Dashboard.
 
-It's 2026. Your infrastructure doesn't sleep.
+Your infrastructure doesn't sleep.
 
 You've got n8n pipelines processing data around the clock. AI agents running inference jobs. Deployment managers watching your CI/CD. Scheduled backups, monitoring bots, reverse proxies serving traffic globally. These services run 24/7 because that's the whole point — automation that works while you don't.
 
@@ -35,7 +35,7 @@ So I built **Lagoon Cockpit**.
 
 ### 1. A lightweight API agent (per server)
 
-A single Express.js container that talks to the Docker Engine API via the unix socket. No shell commands, no Docker CLI — just raw HTTP against `/var/run/docker.sock`.
+A single Express.js container that talks to the Docker Engine API via the unix socket. No Docker CLI — just raw HTTP against `/var/run/docker.sock`.
 
 ```js
 function dockerAPI(method, path, body = null) {
@@ -53,7 +53,7 @@ function dockerAPI(method, path, body = null) {
 }
 ```
 
-This is significantly faster and more reliable than spawning `docker ps` and parsing text output. You get structured JSON with all container metadata, stats, and logs.
+This is more reliable than spawning `docker ps` and parsing text output. You get structured JSON with all container metadata, stats, and logs.
 
 **Stack discovery** uses Docker labels — no compose files needed:
 
@@ -70,41 +70,41 @@ Every container created by `docker compose` gets a `com.docker.compose.project` 
 
 ### 2. An Expo React Native mobile app
 
-Five tabs: Overview, Containers, Stacks, Status, Alerts.
+Five tabs: Overview, Containers, Stacks, Alerts, Manage.
 
-The app connects to any number of Cockpit API instances — add your production VPS, staging server, and dev box. Switch between them with a tap.
+The app connects to several Cockpit API instances, up to 3 in the free edition — add your production VPS, staging server, and dev box. Switch between them from the servers screen.
 
 **Real-time updates** via Server-Sent Events (SSE). The API broadcasts system metrics and container state every 15 seconds. SSE is simpler than WebSocket, works over standard HTTP, and auto-reconnects on mobile network changes.
 
 ### 3. A CLI companion
 
-25+ commands for terminal workflows: `npx lagoon-cockpit-cli ps`, `cockpit logs`, `cockpit exec` — everything the mobile app does, from your terminal.
+Overview, containers, stacks, logs and exec from your terminal. Connect once with `npx lagoon-cockpit-cli connect <url> <api-key>`, then run `npx lagoon-cockpit-cli ps`, `logs` or `exec`.
 
 ## What you can do from your phone
 
 - **Real-time dashboard** — CPU, RAM, disk, container count, stack health, alerts
 - **Container lifecycle** — start/stop/restart, logs with regex search, exec with command whitelist
-- **Compose stacks** — bring entire pipelines up/down with one tap
-- **Visual system map** — see your Docker topology, tap any node to manage
+- **Compose stacks** — bring entire pipelines up/down from one screen
+- **Visual system map** — see your Docker topology, tap a container to manage it
 - **SSL & endpoint monitoring** — cert expiry, response times, health checks
-- **Custom alert rules** — CPU > 90% for 5 min → push notification
+- **Custom alert rules** — CPU > 90% for 5 min → saved in the app's alert history
 - **Scheduled cron actions** — restart that leaky container every Sunday at 3 AM
 - **Webhook integrations** — Slack, Discord, n8n for automated incident response
-- **Prometheus export** — 37 metrics at `/metrics` for Grafana dashboards
+- **Prometheus export** — 16 metrics at `/metrics` for Grafana dashboards
 
 ## The security model
 
-This is the part that kept me up at night. You're exposing Docker socket control over a network. Two independent security audits (35 findings, all fixed) shaped these decisions:
+This is the part that kept me up at night. You're exposing Docker socket control over a network. These are the main decisions:
 
-**No public ports.** The API container joins your reverse proxy network but exposes zero ports to the internet. Access it via Tailscale, WireGuard, or an IP-restricted reverse proxy.
+**Private by default.** The Quick Start publishes the API on `127.0.0.1` only. To reach it from your phone, use a private network such as Tailscale or WireGuard, or an HTTPS reverse proxy.
 
 **Container ID validation.** Without this, a path traversal via crafted container IDs could hit arbitrary Docker Engine API endpoints. Every ID is validated against a strict regex.
 
-**Self-protection.** The API detects its own container ID at startup and refuses to stop or restart itself.
+**Self-protection.** The API recognizes its own container and refuses to stop or restart itself.
 
 **Dual auth modes:**
 - **API key mode**: Single admin, one key. Simple for solo operators.
-- **Multi-user mode**: SQLite-backed user accounts with three roles (viewer/operator/admin).
+- **Multi-user mode** (Pro edition): SQLite-backed user accounts with three roles (viewer/operator/admin).
 
 **JWT with refresh token rotation**: 15-minute access tokens, 7-day refresh tokens. Rate limiting: 5 failed attempts = 15-minute lockout.
 
@@ -112,16 +112,9 @@ This is the part that kept me up at night. You're exposing Docker socket control
 
 ## Deployment
 
-One command:
+Follow the [Quick Start](https://github.com/Lagoon-Tech-Systems/lagoon-cockpit#quick-start): build the image from the source, create the keys, start the container. At first only the server itself can reach it, and the guide shows two safe ways to connect your phone.
 
-```bash
-docker run -d \
-  -e API_KEY=your-key \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  ghcr.io/lagoon-tech-systems/cockpit:latest
-```
-
-~22MB RAM. 0% CPU at idle. Connect from the mobile app or CLI and you're managing your infrastructure from your pocket.
+Connect from the mobile app or CLI and you're managing your infrastructure from your pocket.
 
 ## Try it
 
