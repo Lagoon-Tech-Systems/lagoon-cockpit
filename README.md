@@ -156,7 +156,7 @@ With [Docker Compose](#docker-compose), run `docker compose up -d` in place of `
 
 ### Pro & Enterprise
 
-Incidents, status pages, uptime monitoring, SLA tracking and ChatOps are extensions in `packages/api/extensions`. They need a license key, and the public Docker image does not include them.
+Incidents, status pages, uptime monitoring, SLA tracking and ChatOps are extensions in `packages/api/extensions`. They need a license key, and no Docker image built from this repository includes them.
 
 | Feature | Pro | Enterprise |
 |---------|-----|-----------|
