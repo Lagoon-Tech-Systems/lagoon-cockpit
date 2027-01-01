@@ -82,6 +82,8 @@ describe("a Discord webhook", () => {
     ["discord.com", DISCORD],
     ["the older discordapp.com", "https://discordapp.com/api/webhooks/123/secret-part"],
     ["the canary client", "https://canary.discord.com/api/webhooks/123/secret-part"],
+    ["the ptb client", "https://ptb.discord.com/api/webhooks/123/secret-part"],
+    ["a host typed in capitals", "https://Discord.com/api/webhooks/123/secret-part"],
   ])("gets the event as content on %s", async (_label, url) => {
     const body = await fire(url, DOWN);
 
