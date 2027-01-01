@@ -166,6 +166,24 @@ describe('uptime detail', () => {
     expect(screen.getByText('Expected status 204, got 503')).toBeTruthy();
   });
 
+  it("reads a check's time as UTC", async () => {
+    answer({
+      [`${PRO}/uptime/monitors/m1`]: { monitor: MONITOR, recentChecks: [CHECK], stats: STATS },
+      [`${PRO}/uptime/monitors/m1/stats`]: { stats: STATS },
+      [`${PRO}/uptime/monitors/m1/checks?limit=20`]: { checks: [CHECK], total: 1, limit: 20, offset: 0 },
+    });
+    await render(<UptimeDetailScreen />);
+
+    const utc = new Date('2026-12-10T10:05:00Z').toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    expect(await screen.findByText(utc)).toBeTruthy();
+  });
+
   it('offers Resume on a disabled monitor', async () => {
     answer({
       [`${PRO}/uptime/monitors/m1`]: { monitor: { ...MONITOR, enabled: 0 }, recentChecks: [], stats: STATS },
